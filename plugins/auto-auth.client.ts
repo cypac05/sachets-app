@@ -16,9 +16,11 @@ export default defineNuxtPlugin({
         // Sauvegarder dans localStorage
         localStorage.setItem('directus_token', tokenFromUrl);
         
-        // Nettoyer l'URL (retirer le token pour la sécurité)
-        const cleanUrl = window.location.pathname;
-        window.history.replaceState({}, '', cleanUrl);
+        // Nettoyer l'URL après un court délai pour que le middleware puisse voir le token
+        setTimeout(() => {
+          const cleanUrl = window.location.pathname;
+          window.history.replaceState({}, '', cleanUrl);
+        }, 100);
       } catch (error) {
         localStorage.removeItem('directus_token');
       }
