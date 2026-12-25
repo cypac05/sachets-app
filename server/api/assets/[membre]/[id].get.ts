@@ -15,8 +15,8 @@ export default defineEventHandler(async (event) => {
   // Token par instance, défini côté serveur uniquement (fichier .env)
   const tokenMap: Record<string, string | undefined> = {
     volos: process.env.CATALOGUE_TOKEN_VOLOS,
-    // rodopis: process.env.CATALOGUE_TOKEN_RODOPIS,
-    // gdm: process.env.CATALOGUE_TOKEN_GDM,
+    rodopis: process.env.CATALOGUE_TOKEN_RODOPIS,
+    gdm: process.env.CATALOGUE_TOKEN_GDM,
   };
 
   const headers: Record<string, string> = {};

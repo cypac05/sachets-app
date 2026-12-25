@@ -12,19 +12,23 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: `Catalogue inconnu : ${slug}` });
   }
 
-  // Plus tard, le token ira ici, dans une variable d'environnement côté serveur :
-  // const token = process.env.CATALOGUE_TOKEN_RODOPIS;
+  // Token par instance, défini côté serveur uniquement (fichier .env)
+  const tokenMap: Record<string, string | undefined> = {
+    volos: process.env.CATALOGUE_TOKEN_VOLOS,
+    rodopis: process.env.CATALOGUE_TOKEN_RODOPIS,
+    gdm: process.env.CATALOGUE_TOKEN_GDM,
+  };
+
+  const headers: Record<string, string> = {};
+  const token = tokenMap[slug || ''];
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const paths = [...new Set(Object.values(config.map).filter(Boolean))];
   const url = new URL(`${config.api}/items/${encodeURIComponent(config.collection)}`);
   url.searchParams.set('fields', paths.join(','));
   url.searchParams.set('limit', '-1');
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      // Authorization: `Bearer ${token}`,
-    },
-  });
+  const response = await fetch(url.toString(), { headers });
 
   const payload = await response.json();
   if (!response.ok) {
