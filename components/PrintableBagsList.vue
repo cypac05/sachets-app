@@ -339,7 +339,6 @@ const props = defineProps({
 });
 
 const { getItems } = useDirectusItems();
-const { getUsers } = useDirectusUsers();
 
 const isLoading = ref(false);
 const fetchError = ref<string | null>(null);
@@ -357,10 +356,8 @@ const varietes = ref<Record<string, any>>({});
 const pendingVarietes = ref(new Set<string>());
 const allProducteurs = ref<any[]>([]);
 
-const users = ref<Record<string, any>>({});
 const filteredLotsData = ref<any[]>([]);
 const isLoadingProducteurs = ref(true);
-const pendingUsers = ref(new Set<string>());
 
 const familles = ref<Record<string, any>>({});
 
@@ -384,10 +381,7 @@ const loadingProgress = computed(() => {
   if (totalItems === 0) return 100;
   
   const loadedVarietes = uniqueVarieteIds.value.filter(id => varietes.value[id]).length;
-  const loadedProducteurs = uniqueProducteurIds.value.filter(id => {
-    const prod = producteurs.value[id];
-    return prod && prod.producteur && users.value[prod.producteur];
-  }).length;
+  const loadedProducteurs = uniqueProducteurIds.value.filter(id => !!producteurs.value[id]).length;
   
   return ((loadedVarietes + loadedProducteurs) / totalItems) * 100;
 });
@@ -395,12 +389,8 @@ const loadingProgress = computed(() => {
 // Liste des producteurs pour le filtre (chargés au démarrage)
 const uniqueProducteurs = computed(() => {
   return allProducteurs.value
-    .filter(prod => prod.producteur) // Filtre les producteurs qui ont un user associé
     .map(prod => {
-      const user = users.value[prod.producteur];
-      const name = user 
-        ? `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Sans nom'
-        : `Producteur ${prod.id}`;
+      const name = `${prod.prenom_producteur || ''} ${prod.nom_producteur || ''}`.trim() || `Producteur ${prod.id}`;
       return {
         id: prod.id,
         name: name
@@ -529,28 +519,6 @@ const loadFilteredData = async () => {
   }
 };
 
-const fetchUser = async (userId: string) => {
-  if (pendingUsers.value.has(userId)) return;
-
-  pendingUsers.value.add(userId);
-  try {
-    const result = await getUsers({
-      params: {
-        filter: { id: { _eq: userId } },
-        limit: 1,
-      },
-    });
-
-    if (Array.isArray(result)) {
-      users.value[userId] = result[0];
-    }
-  } catch (error) {
-    console.error('Error fetching user:', error);
-  } finally {
-    pendingUsers.value.delete(userId);
-  }
-};
-
 const fetchProducteur = async (producteurId: string) => {
   if (pendingProducteurs.value.has(producteurId)) return;
 
@@ -566,9 +534,6 @@ const fetchProducteur = async (producteurId: string) => {
 
     if (result && Array.isArray(result)) {
       producteurs.value[producteurId] = result[0];
-      if (result[0]?.producteur) {
-        await fetchUser(result[0].producteur);
-      }
     }
   } catch (error) {
     console.error('Error fetching producteur:', error);
@@ -636,20 +601,13 @@ const loadAllProducteurs = async () => {
     const result = await getItems({
       collection: 'Producteurs',
       params: {
-        fields: ['id', 'producteur'],
-        limit: -1, // Charger tous les producteurs
+        fields: ['id', 'nom_producteur', 'prenom_producteur'],
+        limit: -1,
       },
     });
     
     if (result && Array.isArray(result)) {
       allProducteurs.value = result;
-      
-      // Charger les infos des utilisateurs pour chaque producteur
-      for (const prod of result) {
-        if (prod.producteur && !users.value[prod.producteur]) {
-          await fetchUser(prod.producteur);
-        }
-      }
     }
   } catch (error) {
     console.error('Error loading producteurs:', error);
@@ -692,14 +650,7 @@ watch(
 const getProducteurName = computed(() => (producteurId: string) => {
   const producteur = producteurs.value[producteurId];
   if (!producteur) return 'Chargement...';
-
-  const userId = producteur.producteur;
-  if (!userId) return 'No user ID';
-
-  const user = users.value[userId];
-  if (!user) return 'Chargement...';
-
-  return `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'No name';
+  return `${producteur.prenom_producteur || ''} ${producteur.nom_producteur || ''}`.trim() || 'Nom non disponible';
 });
 
 const getProducteurCertification = computed(() => (producteurId: string) => {
@@ -731,15 +682,12 @@ const getFamilleName = computed(() => (varieteId: string) => {
   if (!varieteId) return 'Variété inconnue';
 
   const variete = varietes.value[varieteId];
-  console.log('Variété:', variete);
   if (!variete) return 'Chargement...';
 
   const familleId = variete.Famille;
-  console.log('FamilleId:', familleId);
   if (!familleId) return 'Pas de famille';
 
   const famille = familles.value[familleId];
-  console.log('Famille:', famille);
   if (!famille) return 'Chargement...';
 
   return famille.Famille || 'Nom non disponible';
@@ -766,9 +714,7 @@ const isAllDataLoaded = computed(() => {
 
   const allProducteursLoaded = filteredLotsData.value.every((bag) => {
     if (!bag.producteur) return true;
-    const producteur = producteurs.value[bag.producteur];
-    if (!producteur?.producteur) return false;
-    return !!users.value[producteur.producteur];
+    return !!producteurs.value[bag.producteur];
   });
 
   const allVarietesAndFamillesLoaded = filteredLotsData.value.every((bag) => {

@@ -59,7 +59,6 @@ definePageMeta({
 const route = useRoute();
 const router = useRouter();
 const { getItems } = useDirectusItems();
-const { getUsers } = useDirectusUsers();
 const config = useRuntimeConfig();
 const directusUrl = config.public.directus.url;
 
@@ -70,7 +69,6 @@ const printableBagRef = ref(null);
 // Data stores
 const producteurs = ref<Record<string, any>>({});
 const varietes = ref<Record<string, any>>({});
-const users = ref<Record<string, any>>({});
 const familles = ref<Record<string, any>>({});
 const especes = ref<Record<string, any>>({});
 const donneesSachet = ref<{ bas_sachet_essai?: string }>({});
@@ -81,23 +79,6 @@ watch([isLoading, foundBag], ([loading, bag]) => {
 });
 
 // Fetch functions
-const fetchUser = async (userId: string) => {
-  if (users.value[userId]) return;
-  try {
-    const result = await getUsers({
-      params: {
-        filter: { id: { _eq: userId } },
-        limit: 1,
-      },
-    });
-    if (Array.isArray(result)) {
-      users.value[userId] = result[0];
-    }
-  } catch (error) {
-    console.error('Error fetching user:', error);
-  }
-};
-
 const fetchProducteur = async (producteurId: string) => {
   if (producteurs.value[producteurId]) return;
   try {
@@ -106,14 +87,11 @@ const fetchProducteur = async (producteurId: string) => {
       params: {
         filter: { id: { _eq: producteurId } },
         limit: 1,
-        fields: ['id', 'producteur', 'certification_producteur', 'logo_pour_sachet'],
+        fields: ['id', 'nom_producteur', 'prenom_producteur', 'certification_producteur', 'logo_pour_sachet'],
       },
     });
     if (result && Array.isArray(result) && result[0]) {
       producteurs.value[producteurId] = result[0];
-      if (result[0].producteur) {
-        await fetchUser(result[0].producteur);
-      }
     }
   } catch (error) {
     console.error('Error fetching producteur:', error);
@@ -204,11 +182,7 @@ const fetchDonneesSachet = async () => {
 const getProducteurName = computed(() => (producteurId: string) => {
   const producteur = producteurs.value[producteurId];
   if (!producteur) return 'Chargement...';
-  const userId = producteur.producteur;
-  if (!userId) return 'No user ID';
-  const user = users.value[userId];
-  if (!user) return 'Chargement...';
-  return `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'No name';
+  return `${producteur.prenom_producteur || ''} ${producteur.nom_producteur || ''}`.trim() || 'Nom non disponible';
 });
 
 const getProducteurCertification = computed(() => (producteurId: string) => {

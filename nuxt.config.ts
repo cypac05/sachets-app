@@ -2,14 +2,9 @@
 export default defineNuxtConfig({
   compatibilityDate: '2024-11-01',
   devtools: { enabled: true },
-  ssr: false, // Désactiver SSR pour éviter les problèmes d'hydratation avec localStorage
   modules: ['nuxt-directus', '@nuxtjs/tailwindcss'],
-  directus: {
-    autoFetch: false,
-    autoRefresh: false,
-  },
   runtimeConfig: {
-    public: { directus: { url: 'https://gdm.farmingsoul.org' } },
+    public: { directus: { url: process.env.NUXT_PUBLIC_DIRECTUS_URL || 'https://gdm.farmingsoul.org' }, },
   },
   app: {
     head: {
@@ -19,6 +14,23 @@ export default defineNuxtConfig({
           href: 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
         },
       ],
+    },
+  },
+  // Configuration pour permettre l'intégration iframe
+  ssr: true,
+  nitro: {
+    routeRules: {
+      '/embedded/**': { 
+        headers: { 
+          'X-Frame-Options': 'SAMEORIGIN',
+          'Content-Security-Policy': "frame-ancestors 'self' https://gdm.farmingsoul.org"
+        } 
+      }
+    }
+  },
+  vite: {
+    optimizeDeps: {
+      include: ['jspdf', 'html2canvas'],
     },
   },
 });
