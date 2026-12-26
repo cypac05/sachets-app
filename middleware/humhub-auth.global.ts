@@ -23,3 +23,4 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const retour = encodeURIComponent('https://roots.seedroutes.org' + to.fullPath);
   return navigateTo(`${humhubUrl}/user/auth/login?redirect=${retour}`, { external: true });
 });
+  return navigateTo(`${humhubUrl}/user/auth/login?redirect=${encodeURIComponent('https://www.seedroutes.org/custom_pages/page/edit?id=112' + to.fullPath)}`, { external: true });
