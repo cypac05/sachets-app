@@ -9,7 +9,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   try {
-    const { authenticated } = await $fetch('/api/auth/check');
+    // CRUCIAL : transmettre les cookies du navigateur à la route de vérification.
+    // En rendu serveur, $fetch n'hérite pas des cookies de la requête entrante.
+    const headers = useRequestHeaders(['cookie']);
+    const { authenticated } = await $fetch('/api/auth/check', { headers });
     if (authenticated) return;
   } catch {
     // en cas d'erreur de vérification, on bloque par sécurité
