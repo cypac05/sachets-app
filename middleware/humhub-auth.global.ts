@@ -1,6 +1,7 @@
 // middleware/humhub-auth.global.ts
 // Protège les pages /catalogue et /sachets : redirige vers HumHub si non connecté.
 
+import { setCookie } from 'h3';
 export default defineNuxtRouteMiddleware(async (to) => {
   const routesProtegees = ['/catalogue', '/sachets', '/print'];
 
