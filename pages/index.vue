@@ -1,7 +1,7 @@
 <template>
   <main class="min-h-screen bg-gradient-to-b from-green-50 to-white">
     <!-- Hero Section -->
-    <section class="relative overflow-hidden h-screen">
+    <section class="relative overflow-hidden py-20">
       <!-- Background Patterns -->
       <div class="absolute inset-0 z-0">
         <div
@@ -16,36 +16,56 @@
       </div>
 
       <!-- Content -->
-      <div
-        class="relative h-full flex items-center justify-center z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-16 sm:pt-24 sm:pb-20"
-      >
-        <div class="text-center">
-          <h1
-            class="text-4xl sm:text-6xl font-bold text-gray-900 tracking-tight mb-8"
-          >
+      <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-14">
+          <h1 class="text-4xl sm:text-6xl font-bold text-gray-900 tracking-tight mb-6">
             <span class="block">Gestion des Sachets</span>
             <span class="block text-green-600">Graines des Montagnes</span>
           </h1>
-          <p class="max-w-2xl mx-auto text-xl text-gray-600 mb-10">
-            Simplifiez la gestion de vos sachets de semences avec notre solution
-            intuitive et écologique.
+          <p class="max-w-2xl mx-auto text-xl text-gray-600">
+            Les outils de Seed Routes, au même endroit.
           </p>
-          <div class="flex justify-center gap-4">
-            <NuxtLink
-              to="/login"
-              class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-lg text-white bg-green-600 hover:bg-green-700 transition-all duration-200 transform hover:scale-105 hover:shadow-lg"
-            >
-              <i class="fas fa-sign-in-alt mr-2"></i>
-              Connexion
-            </NuxtLink>
-            <a
-              href="https://www.grainedesmontagnes.org/"
-              target="_blank"
-              class="inline-flex items-center px-6 py-3 border border-green-600 text-base font-medium rounded-lg text-green-600 hover:bg-green-50 transition-all duration-200 transform hover:scale-105"
-            >
-              <i class="fas fa-external-link-alt mr-2"></i>
-              En savoir plus
-            </a>
+        </div>
+
+        <!-- Outils -->
+        <div class="grid gap-6 md:grid-cols-3">
+          <!-- Impression des sachets -->
+          <NuxtLink
+            to="/sachets"
+            class="group p-6 bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-200 border border-gray-100 hover:-translate-y-1"
+          >
+            <div class="text-4xl mb-4">🖨️</div>
+            <h2 class="text-lg font-bold text-gray-800 group-hover:text-green-700">
+              Impression des sachets
+            </h2>
+            <p class="text-sm text-gray-500 mt-2">
+              Lots à imprimer, filtres, aperçu et PDF.
+            </p>
+          </NuxtLink>
+
+          <!-- Catalogues -->
+          <NuxtLink
+            v-for="catalogue in catalogues"
+            :key="catalogue.slug"
+            :to="`/catalogue/${catalogue.slug}`"
+            class="group p-6 bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-200 border border-gray-100 hover:-translate-y-1"
+          >
+            <div class="text-4xl mb-4">📖</div>
+            <h2 class="text-lg font-bold text-gray-800 group-hover:text-green-700">
+              {{ catalogue.title }}
+            </h2>
+            <p class="text-sm text-gray-500 mt-2">
+              Catalogue de semences en ligne.
+            </p>
+          </NuxtLink>
+
+          <!-- Générateur de catalogue (à venir) -->
+          <div
+            class="p-6 bg-white rounded-2xl shadow-md border border-gray-100 opacity-60 cursor-not-allowed"
+          >
+            <div class="text-4xl mb-4">🧩</div>
+            <h2 class="text-lg font-bold text-gray-800">Générateur de catalogue</h2>
+            <p class="text-sm text-gray-500 mt-2">Bientôt — page admin.</p>
           </div>
         </div>
       </div>
@@ -54,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-// No additional logic needed for now
+import { catalogues } from '../config/catalogues';
 </script>
 
 <style>
