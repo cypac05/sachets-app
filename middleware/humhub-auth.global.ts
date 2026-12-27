@@ -20,8 +20,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // puis passer par la page relais HumHub (URL interne, redirect suivi).
   const humhubUrl = 'https://www.seedroutes.org';
   const retour = 'https://roots.seedroutes.org' + to.fullPath;
-  const pageRelais = 'https://www.seedroutes.org/custom_pages/page?id=112';
-
+  const pageRelais = 'https://www.seedroutes.org/p/112';
   const event = useRequestEvent();
   if (event) {
     setCookie(event, 'catalogue_redirect', retour, {

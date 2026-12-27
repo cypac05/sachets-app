@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     .join('; ');
 
   try {
-    const response = await $fetch.raw(`${humhubUrl}/mail/mail/index`, {
+    const response = await $fetch.raw(`${humhubUrl}/p/112`, {
       headers: { Cookie: cookieHeader },
       redirect: 'manual',
       ignoreResponseError: true,
