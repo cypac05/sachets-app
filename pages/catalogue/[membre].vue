@@ -9,8 +9,10 @@
             v-for="code in config?.languages || []"
             :key="code"
             @click="lang = code"
-            class="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100"
-            :class="{ 'bg-emerald-700 text-white hover:bg-emerald-700': lang === code }"
+            class="rounded border px-3 py-1.5 text-sm"
+            :class="lang === code
+              ? 'bg-emerald-700 border-emerald-700 text-white'
+              : 'bg-white border-gray-300 text-gray-800 hover:bg-gray-100'"
           >
             {{ code === 'el' ? 'GR' : code.toUpperCase() }}
           </button>
@@ -81,7 +83,7 @@
                 <img
                   v-if="key === 'photo' && row.__photoUrl"
                   :src="row.__photoUrl"
-                  class="h-20 w-20 rounded border border-gray-400 object-cover"
+                  class="catalogue-photo"
                   loading="lazy"
                 />
                 <template v-else>{{ displayValue(row, key) }}</template>
@@ -225,6 +227,16 @@ onMounted(async () => {
   }
   .catalogue-table th:first-child { z-index: 3; background: #f3f4f6; }
   .catalogue-table td:first-child { font-weight: 700; box-shadow: 2px 0 3px -1px rgba(0,0,0,.18); background: #fff; }
+}
+
+/* Taille uniforme des photos du tableau */
+.catalogue-table td.photo img,
+.catalogue-photo {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border: 1px solid #bbb;
+  border-radius: 4px;
 }
 
 /* ===== Mobile : lignes transformées en cartes ===== */
