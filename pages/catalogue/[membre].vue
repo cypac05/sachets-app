@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-screen bg-white p-4">
-    <div class="mx-auto max-w-6xl border border-gray-300">
+    <div class="mx-auto max-w-6xl border border-gray-300 catalogue-wrap">
       <!-- En-tête -->
       <header class="border-b border-gray-300 bg-gray-50 p-3 text-center">
         <h1 class="mb-2 text-xl font-semibold text-gray-800">{{ config?.title }}</h1>
@@ -23,12 +23,26 @@
             <option v-for="p in producerOptions" :key="p.key" :value="p.key">{{ p.name }}</option>
           </select>
         </div>
+        <!-- Tri mobile -->
+        <div class="mobile-sort">
+          <select v-model="sort.key" class="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm">
+            <option v-for="key in keys.filter(k => k !== 'photo')" :key="key" :value="key">
+              {{ labels[lang][key] }}
+            </option>
+          </select>
+          <button
+            @click="sort.direction *= -1"
+            class="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm"
+          >
+            {{ sort.direction === 1 ? 'A→Z' : 'Z→A' }}
+          </button>
+        </div>
         <p class="mt-2 text-xs text-gray-500">{{ visibleRows.length }} {{ labels[lang].count }}</p>
       </header>
 
       <!-- Tableau -->
-      <div class="overflow-auto">
-        <table class="w-full min-w-[950px] border-collapse text-sm">
+      <div class="overflow-auto catalogue-scroll">
+        <table class="w-full min-w-[950px] border-collapse text-sm catalogue-table">
           <thead>
             <tr>
               <th
@@ -57,7 +71,13 @@
               :key="row.__id"
               :style="rowColor(row) ? { backgroundColor: rowColor(row) } : {}"
             >
-              <td v-for="key in keys" :key="key" class="border border-gray-200 px-2 py-1.5 align-middle">
+              <td
+                v-for="key in keys"
+                :key="key"
+                :data-label="labels[lang][key]"
+                :class="{ photo: key === 'photo' }"
+                class="border border-gray-200 px-2 py-1.5 align-middle"
+              >
                 <img
                   v-if="key === 'photo' && row.__photoUrl"
                   :src="row.__photoUrl"
@@ -121,11 +141,6 @@ function text(value: any): string {
 function scalar(value: any): string {
   if (value && typeof value === 'object') return value.id || value.uuid || value.filename_disk || '';
   return value == null ? '' : String(value);
-}
-
-function isOnline(value: any): boolean {
-  const values = Array.isArray(value) ? value : [value];
-  return values.some(item => item === true || item === 1 || ['true', 'yes', '1', 'on'].includes(String(item).trim().toLowerCase()));
 }
 
 function displayValue(row: any, key: string): string {
@@ -194,3 +209,47 @@ onMounted(async () => {
   }
 });
 </script>
+
+<style>
+/* ===== Portage du style du générateur ===== */
+
+/* Hauteur limitée (utile en iframe) */
+.catalogue-wrap { max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+.catalogue-scroll { overflow: auto; }
+
+/* Première colonne figée à gauche (grand écran) */
+@media (min-width: 721px) {
+  .catalogue-table th:first-child,
+  .catalogue-table td:first-child {
+    position: sticky; left: 0; z-index: 1; background: inherit;
+  }
+  .catalogue-table th:first-child { z-index: 3; background: #f3f4f6; }
+  .catalogue-table td:first-child { font-weight: 700; box-shadow: 2px 0 3px -1px rgba(0,0,0,.18); background: #fff; }
+}
+
+/* ===== Mobile : lignes transformées en cartes ===== */
+.mobile-sort { display: none; }
+@media (max-width: 720px) {
+  .catalogue-table { min-width: 0; display: block; }
+  .catalogue-table thead { display: none; }
+  .catalogue-table tbody { display: block; padding: 8px; }
+  .catalogue-table tbody tr {
+    display: flex; flex-direction: column; margin: 0 0 10px;
+    border: 1px solid #d5dcd8; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .catalogue-table td {
+    display: flex; gap: 10px; border: 0;
+    border-bottom: 1px solid rgba(0,0,0,.07); padding: 8px 10px; align-items: baseline;
+  }
+  .catalogue-table td:last-child { border-bottom: 0; }
+  .catalogue-table td::before {
+    content: attr(data-label); flex: 0 0 96px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .3px; color: #657269;
+  }
+  .catalogue-table td.photo { order: -1; display: block; width: auto; padding: 0; border-bottom: 0; }
+  .catalogue-table td.photo::before { display: none; }
+  .catalogue-table td.photo img { display: block; width: 100%; height: 200px; object-fit: cover; border-radius: 0; }
+  .mobile-sort { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+}
+</style>
