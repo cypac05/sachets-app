@@ -1,5 +1,14 @@
 <template>
   <div class="min-h-screen bg-white p-4">
+    <!-- Bouton retour (visible uniquement en iframe HumHub) -->
+    <button
+      v-if="inIframe"
+      @click="goBack"
+      class="fixed top-2 left-2 z-50 rounded-lg border border-gray-300 bg-white/95 px-3 py-1.5 text-sm font-medium text-gray-800 shadow hover:bg-gray-100"
+    >
+      ← Retour
+    </button>
+
     <div class="mx-auto max-w-6xl border border-gray-300 catalogue-wrap">
       <!-- En-tête -->
       <header class="border-b border-gray-300 bg-gray-50 p-3 text-center">
@@ -116,6 +125,19 @@ const isLoading = ref(true);
 const error = ref<string | null>(null);
 const producerChoice = ref('*');
 const sort = ref<{ key: string, direction: number }>({ key: 'id', direction: 1 });
+
+// Retour vers la page HumHub parente (uniquement en iframe)
+const inIframe = ref(false);
+onMounted(() => { inIframe.value = window.self !== window.top; });
+
+function goBack() {
+  const referrer = document.referrer;
+  if (referrer && referrer.startsWith('https://www.seedroutes.org')) {
+    window.parent.location.href = referrer;
+  } else {
+    window.parent.location.href = 'https://www.seedroutes.org';
+  }
+}
 
 if (!config) {
   error.value = `Catalogue inconnu : ${slug}`;
