@@ -76,6 +76,16 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
 
   mode = 'private';
   assert.equal(await check('PHPSESSID=member'), true);
+
+  for (const path of ['/', '/login', '/catalogue/gdm', '/sachets', '/print']) {
+    const visitor = await fetch(`${base}${path}`, { redirect: 'manual' });
+    assert.ok([301, 302, 303, 307, 308].includes(visitor.status), path);
+    assert.match(visitor.headers.get('location'), /^https:\/\/www\.seedroutes\.org\/user\/auth\/login\?/);
+  }
+  const homepage = await fetch(`${base}/`, { headers: { cookie: 'PHPSESSID=member' }, redirect: 'manual' });
+  assert.equal(homepage.status, 200);
+  assert.match(await homepage.text(), /Les outils de Seed Routes/);
+
   for (const path of ['/api/catalogue/inconnu', '/api/assets/inconnu/image']) {
     const visitor = await fetch(`${base}${path}`, { headers: { cookie: 'PHPSESSID=visitor' } });
     assert.equal(visitor.status, 401, path);

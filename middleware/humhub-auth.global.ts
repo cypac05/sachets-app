@@ -1,14 +1,8 @@
 // middleware/humhub-auth.global.ts
-// Protège les pages /catalogue et /sachets : redirige vers HumHub si non connecté.
+// Protège les pages de l'application : redirige vers HumHub si non connecté.
 
 import { setCookie } from 'h3';
 export default defineNuxtRouteMiddleware(async (to) => {
-  const routesProtegees = ['/catalogue', '/sachets', '/print'];
-
-  if (!routesProtegees.some((r) => to.path.startsWith(r))) {
-    return; // page publique, on ne fait rien
-  }
-
   try {
     const headers = useRequestHeaders(['cookie']);
     const { authenticated } = await $fetch('/api/auth/check', { headers });
