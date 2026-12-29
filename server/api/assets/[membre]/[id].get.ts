@@ -4,6 +4,7 @@
 import { catalogues } from '../../../../config/catalogues';
 
 export default defineEventHandler(async (event) => {
+  setHeader(event, 'cache-control', 'private, no-store');
   await requireHumhubAuth(event);
 
   const slug = getRouterParam(event, 'membre');
@@ -32,8 +33,5 @@ export default defineEventHandler(async (event) => {
   }
 
   setHeader(event, 'content-type', upstream.headers.get('content-type') || 'application/octet-stream');
-  // "private" : aucun cache partagé ne doit resservir la photo à un visiteur non connecté
-  setHeader(event, 'cache-control', 'private, max-age=3600');
-
   return upstream.body;
 });
