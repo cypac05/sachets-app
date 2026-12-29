@@ -4,6 +4,8 @@
 import { catalogues } from '../../../../config/catalogues';
 
 export default defineEventHandler(async (event) => {
+  await requireHumhubAuth(event);
+
   const slug = getRouterParam(event, 'membre');
   const fileId = getRouterParam(event, 'id');
   const config = catalogues[slug || ''];
@@ -30,8 +32,8 @@ export default defineEventHandler(async (event) => {
   }
 
   setHeader(event, 'content-type', upstream.headers.get('content-type') || 'application/octet-stream');
-  const cache = upstream.headers.get('cache-control');
-  if (cache) setHeader(event, 'cache-control', cache);
+  // "private" : aucun cache partagé ne doit resservir la photo à un visiteur non connecté
+  setHeader(event, 'cache-control', 'private, max-age=3600');
 
   return upstream.body;
 });
