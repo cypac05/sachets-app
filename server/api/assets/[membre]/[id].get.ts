@@ -9,7 +9,8 @@ export default defineEventHandler(async (event) => {
 
   const slug = getRouterParam(event, 'membre');
   const fileId = getRouterParam(event, 'id');
-  const config = catalogues[slug || ''];
+  const stored = slug && !Object.hasOwn(catalogues, slug) ? readStoredCatalogue(slug) : undefined;
+  const config = slug && Object.hasOwn(catalogues, slug) ? catalogues[slug] : stored;
 
   if (!config || !fileId) {
     throw createError({ statusCode: 404, statusMessage: 'Fichier introuvable' });
@@ -23,9 +24,20 @@ export default defineEventHandler(async (event) => {
   };
 
   const headers: Record<string, string> = {};
-  const token = tokenMap[slug || ''];
+  const token = stored ? stored.token : tokenMap[slug || ''];
   if (token) headers.Authorization = `Bearer ${token}`;
 
+  if (stored) {
+    const allowed = await cataloguePhotoIds(config, token || '');
+    if (!allowed.has(fileId)) throw createError({ statusCode: 404, statusMessage: 'Fichier introuvable' });
+    const response = await requestDirectus(new URL(`${config.api}/assets/${encodeURIComponent(fileId)}`), token || '');
+    if (!/^image\/(?:jpeg|png|gif|webp|avif)(?:;|$)/i.test(response.contentType)) {
+      throw createError({ statusCode: 415, statusMessage: 'Format d’image non pris en charge.' });
+    }
+    setHeader(event, 'content-type', response.contentType);
+    setHeader(event, 'x-content-type-options', 'nosniff');
+    return response.body;
+  }
   const upstream = await fetch(`${config.api}/assets/${encodeURIComponent(fileId)}`, { headers });
 
   if (!upstream.ok || !upstream.body) {

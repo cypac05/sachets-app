@@ -59,14 +59,16 @@
             </p>
           </NuxtLink>
 
-          <!-- Générateur de catalogue (à venir) -->
-          <div
-            class="p-6 bg-white rounded-2xl shadow-md border border-gray-100 opacity-60 cursor-not-allowed"
+          <NuxtLink
+            v-if="admin?.admin"
+            to="/admin/catalogues"
+            class="p-6 bg-white rounded-2xl shadow-md border border-gray-100"
           >
             <div class="text-4xl mb-4">🧩</div>
             <h2 class="text-lg font-bold text-gray-800">Générateur de catalogue</h2>
-            <p class="text-sm text-gray-500 mt-2">Bientôt — page admin.</p>
-          </div>
+            <p class="text-sm text-gray-500 mt-2">Créer et gérer les catalogues.</p>
+          </NuxtLink>
+          <p v-if="catalogueError" class="text-red-700">Impossible de charger les catalogues.</p>
         </div>
       </div>
     </section>
@@ -74,7 +76,9 @@
 </template>
 
 <script setup lang="ts">
-import { catalogues } from '../config/catalogues';
+import type { CatalogueConfig } from '../config/catalogues';
+const { data: catalogues, error: catalogueError } = await useFetch<CatalogueConfig[]>('/api/catalogues');
+const { data: admin } = await useFetch<{ admin: boolean }>('/api/auth/admin');
 </script>
 
 <style>

@@ -20,6 +20,14 @@ La réponse de `/api/auth/admin` indique si la session est reconnue comme respon
 
 La vérification compare les réponses avec et sans cookies, mais **ne peut pas détecter une page accessible à tous les membres**. Vérifier avec un compte membre ordinaire, un responsable et un visiteur anonyme que seul le responsable voit le repère et reçoit `{"admin":true}` ; répéter ces vérifications après chaque modification de permissions HumHub. Une page publique, supprimée, sans repère ou inaccessible est refusée.
 
+### Gérer les nouveaux catalogues
+
+L'outil « Générateur de catalogue » est accessible aux responsables connectés. Il permet de charger un échantillon Directus (ou du JSON), associer les champs, choisir les options et enregistrer le catalogue. Le jeton, facultatif si les données sont publiques, est saisi dans l'application mais n'est jamais réaffiché. Un jeton de lecture seule limité aux données nécessaires est recommandé. Pour le remplacer, modifier le catalogue et saisir le nouveau jeton ; laisser le champ vide conserve le jeton existant. La suppression efface la configuration et le jeton. Les catalogues existants GDM, Volos et Rodopis ne sont pas modifiables par cet outil.
+
+Les nouveaux catalogues sont conservés dans le fichier SQLite `~/.sachets-app/catalogues.sqlite` du compte qui exécute Node.js 24 ou plus ; aucun serveur de base de données supplémentaire n'est nécessaire. Le répertoire est créé avec les permissions `700` et le fichier avec `600`, hors du dossier de l'application. Pour utiliser un autre emplacement, définir `CATALOGUE_DATA_DIR` avec un chemin absolu privé, extérieur au dossier de l'application. Le compte Node doit en être propriétaire. Le stockage n'est pas chiffré : les personnes ayant accès à ce compte ou à ses sauvegardes peuvent lire les jetons. Sauvegarder ce fichier de manière sécurisée avant toute migration ou restauration. Un `git pull` ne doit pas l'effacer.
+
+Les adresses Directus doivent utiliser HTTPS sur le port 443 et disposer d'une adresse IPv4 publique. Les redirections et les adresses privées ou locales sont refusées ; une réponse Directus est limitée à 20 Mio. Pour le moment, les photos des nouveaux catalogues doivent être aux formats JPEG, PNG, GIF, WebP ou AVIF et figurer dans les lignes visibles du catalogue. Les appels de modification de l'administration exigent l'origine `https://roots.seedroutes.org` ; la variable serveur `APP_ORIGIN` permet de la modifier si l'application change d'adresse.
+
 ## Setup
 
 Make sure to install dependencies:

@@ -14,6 +14,10 @@ export interface CatalogueConfig {
   onlineField: string;
   onlineValue: string;
   categoryColors: boolean;
+  excludeArchived?: boolean;
+  producerFilter?: boolean;
+  singleProducer?: boolean;
+  producerValue?: string;
 }
 
 export const catalogues: Record<string, CatalogueConfig> = {

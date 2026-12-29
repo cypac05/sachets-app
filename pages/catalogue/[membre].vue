@@ -17,7 +17,7 @@
             {{ code === 'el' ? 'GR' : code.toUpperCase() }}
           </button>
           <select
-            v-if="producerOptions.length"
+            v-if="config?.producerFilter !== false && !config?.singleProducer && producerOptions.length"
             v-model="producerChoice"
             class="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm"
           >
@@ -97,11 +97,12 @@
 </template>
 
 <script setup lang="ts">
-import { catalogues } from '../../config/catalogues';
+import type { CatalogueConfig } from '../../config/catalogues';
 
 const route = useRoute();
 const slug = route.params.membre as string;
-const config = catalogues[slug];
+const { data: catalogues, error: catalogueError } = await useFetch<CatalogueConfig[]>('/api/catalogues');
+const config = catalogues.value?.find(catalogue => catalogue.slug === slug);
 
 const keys = ['id', 'doi', 'cat', 'fam', 'sp', 'var', 'desc', 'grower', 'farm', 'year', 'photo'] as const;
 
@@ -118,7 +119,7 @@ const producerChoice = ref('*');
 const sort = ref<{ key: string, direction: number }>({ key: 'id', direction: 1 });
 
 if (!config) {
-  error.value = `Catalogue inconnu : ${slug}`;
+  error.value = catalogueError.value ? 'Impossible de charger la liste des catalogues.' : `Catalogue inconnu : ${slug}`;
   isLoading.value = false;
 }
 

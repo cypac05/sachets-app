@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { mkdtemp, rm, rmdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 test('les API exigent une page HumHub privée avec le repère', async (t) => {
@@ -34,7 +37,27 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   const port = portReservation.address().port;
   await new Promise((resolve) => portReservation.close(resolve));
 
-  const app = spawn(process.execPath, ['.output/server/index.mjs'], {
+  let directusToken = '';
+  const directus = createServer((req, res) => {
+    directusToken = req.headers.authorization || '';
+    if (req.url.startsWith('/assets/')) {
+      res.writeHead(200, { 'content-type': req.url.endsWith('/unsafe') ? 'image/svg+xml' : 'image/png' }).end('image');
+    } else {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        data: [
+          { id: 1, variety: 'Carotte', published: 'yes', photo: 'image', archived: false, grower: 'Alice' },
+          { id: 2, variety: 'Chou', published: 'no', photo: 'private', archived: false, grower: 'Bob' },
+          { id: 3, variety: 'Radis', published: 'yes', photo: 'unsafe', archived: true, grower: 'Alice' },
+          { id: 4, variety: 'Persil', published: 'yes', photo: 'other', archived: false, grower: 'Bob' },
+        ],
+      }));
+    }
+  }).listen(0, '127.0.0.1');
+  await once(directus, 'listening');
+  t.after(() => directus.close());
+
+  const dataDir = await mkdtemp(join(tmpdir(), 'sachets-test-'));
+  const start = () => spawn(process.execPath, ['.output/server/index.mjs'], {
     env: {
       ...process.env,
       HOST: '127.0.0.1',
@@ -42,22 +65,36 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
       HUMHUB_URL: `http://127.0.0.1:${humhub.address().port}`,
       HUMHUB_AUTH_PAGE_PATH: '/p/999',
       HUMHUB_ADMIN_PAGE_PATH: '/p/998',
+      CATALOGUE_DATA_DIR: dataDir,
+      NODE_OPTIONS: '--require=./tests/directus-mock.cjs',
+      TEST_DIRECTUS_PORT: String(directus.address().port),
     },
     stdio: 'ignore',
   });
-  t.after(() => app.kill());
-  const base = `http://127.0.0.1:${port}`;
-  let ready = false;
-  for (let i = 0; i < 100; i++) {
-    try {
-      await fetch(`${base}/api/auth/check`);
-      ready = true;
-      break;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+  let app = start();
+  t.after(async () => {
+    if (app.exitCode === null) {
+      app.kill();
+      await once(app, 'exit');
     }
-  }
-  assert.ok(ready, 'Le serveur Nuxt doit démarrer');
+    for (const name of ['catalogues.sqlite', 'catalogues.sqlite-journal', 'catalogues.sqlite-wal', 'catalogues.sqlite-shm']) {
+      await rm(join(dataDir, name), { force: true });
+    }
+    await rmdir(dataDir);
+  });
+  const base = `http://127.0.0.1:${port}`;
+  const waitUntilReady = async () => {
+    for (let i = 0; i < 100; i++) {
+      try {
+        await fetch(`${base}/api/auth/check`);
+        return;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    assert.fail('Le serveur Nuxt doit démarrer');
+  };
+  await waitUntilReady();
 
   const check = async (cookie) => {
     const res = await fetch(`${base}/api/auth/check`, {
@@ -112,6 +149,100 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   }
   adminMode = 'private';
   assert.equal(await checkAdmin('PHPSESSID=admin'), true);
+
+  const adminApi = `${base}/api/admin/catalogues`;
+  const config = {
+    slug: 'test', title: 'Catalogue test', api: 'https://directus.example.org', collection: 'accessions',
+    map: { id: 'id', variety: 'variety', online: 'published', photo: 'photo' }, languages: ['en'], defaultLanguage: 'en',
+    onlyOnline: true, onlineValue: 'yes', excludeArchived: false, categoryColors: false,
+    producerFilter: false, singleProducer: false, producerValue: '', token: 'test-secret-token',
+  };
+  const write = (cookie, body = config, origin = 'https://roots.seedroutes.org') => fetch(adminApi, {
+    method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  assert.equal((await write('PHPSESSID=visitor')).status, 403);
+  assert.equal((await write('PHPSESSID=member')).status, 403);
+  assert.equal((await write('PHPSESSID=admin', config, 'https://evil.example')).status, 403);
+  assert.equal((await write('PHPSESSID=admin', { ...config, api: 'http://127.0.0.1' })).status, 400);
+  assert.equal((await write('PHPSESSID=admin')).status, 201);
+  assert.equal((await write('PHPSESSID=admin')).status, 409);
+
+  const catalogue = await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.equal(catalogue.status, 200);
+  assert.deepEqual((await catalogue.json()).rows.map(row => row.variety), ['Carotte', 'Radis', 'Persil']);
+  assert.equal(directusToken, 'Bearer test-secret-token');
+  const photo = await fetch(`${base}/api/assets/test/image`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.equal(photo.status, 200);
+  assert.equal(photo.headers.get('content-type'), 'image/png');
+  assert.equal(await photo.text(), 'image');
+  assert.equal((await fetch(`${base}/api/assets/test/private`, { headers: { cookie: 'PHPSESSID=member' } })).status, 404);
+  assert.equal((await fetch(`${base}/api/assets/test/unsafe`, { headers: { cookie: 'PHPSESSID=member' } })).status, 415);
+  assert.equal((await fetch(`${base}/api/catalogue/test`)).status, 401);
+
+  const sample = await fetch(`${adminApi}/sample`, {
+    method: 'POST',
+    headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: JSON.stringify({ api: 'https://private.example.org', collection: 'accessions', token: '' }),
+  });
+  assert.equal(sample.status, 400);
+  const validSample = await fetch(`${adminApi}/sample`, {
+    method: 'POST',
+    headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: JSON.stringify({ api: 'https://directus.example.org', collection: 'accessions', token: 'sample-token' }),
+  });
+  assert.equal(validSample.status, 200);
+  assert.equal((await validSample.json()).length, 4);
+  assert.equal(directusToken, 'Bearer sample-token');
+
+  let list = await fetch(adminApi, { headers: { cookie: 'PHPSESSID=admin' } });
+  const listed = await list.text();
+  assert.ok(listed.includes('Catalogue test'));
+  assert.ok(!listed.includes('test-secret-token'));
+  list = await fetch(`${base}/api/catalogues`, { headers: { cookie: 'PHPSESSID=member' } });
+  const publicConfig = await list.text();
+  assert.ok(publicConfig.includes('Catalogue test'));
+  assert.ok(publicConfig.includes('gdm'));
+  assert.ok(!publicConfig.includes('test-secret-token'));
+  const adminPage = await fetch(`${base}/admin/catalogues`, { headers: { cookie: 'PHPSESSID=admin' } });
+  const adminHtml = await adminPage.text();
+  assert.equal(adminPage.status, 200);
+  assert.ok(adminHtml.includes('Catalogue test'));
+  assert.ok(!adminHtml.includes('test-secret-token'));
+  const changed = { ...config, title: 'Catalogue modifié' };
+  delete changed.token;
+  assert.equal((await fetch(`${adminApi}/test`, {
+    method: 'PUT', headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' }, body: JSON.stringify(changed),
+  })).status, 200);
+  assert.ok((await (await fetch(adminApi, { headers: { cookie: 'PHPSESSID=admin' } })).text()).includes('Catalogue modifié'));
+  await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.equal(directusToken, 'Bearer test-secret-token');
+  const filtered = {
+    ...changed, map: { ...changed.map, archived: 'archived', grower: 'grower' },
+    excludeArchived: true, singleProducer: true, producerValue: 'Alice',
+  };
+  assert.equal((await fetch(`${adminApi}/test`, {
+    method: 'PUT', headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: JSON.stringify(filtered),
+  })).status, 200);
+  const filteredCatalogue = await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.deepEqual((await filteredCatalogue.json()).rows.map(row => row.variety), ['Carotte']);
+  assert.equal((await fetch(`${base}/api/assets/test/unsafe`, { headers: { cookie: 'PHPSESSID=member' } })).status, 404);
+  assert.equal((await fetch(`${adminApi}/test`, {
+    method: 'PUT', headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: JSON.stringify({ ...changed, token: 'nouveau-jeton' }),
+  })).status, 200);
+  await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.equal(directusToken, 'Bearer nouveau-jeton');
+  app.kill();
+  await once(app, 'exit');
+  app = start();
+  await waitUntilReady();
+  assert.ok((await (await fetch(adminApi, { headers: { cookie: 'PHPSESSID=admin' } })).text()).includes('Catalogue modifié'));
+  await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.equal(directusToken, 'Bearer nouveau-jeton');
+  assert.equal((await fetch(`${adminApi}/test`, {
+    method: 'DELETE', headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org' },
+  })).status, 200);
   adminMode = 'revoked';
   assert.equal(await checkAdmin('PHPSESSID=admin'), false);
 });
