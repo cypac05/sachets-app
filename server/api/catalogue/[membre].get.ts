@@ -9,7 +9,8 @@ export default defineEventHandler(async (event) => {
   await requireHumhubAuth(event);
 
   const slug = getRouterParam(event, 'membre');
-  const config = catalogues[slug || ''];
+  const stored = slug && !Object.hasOwn(catalogues, slug) ? readStoredCatalogue(slug) : undefined;
+  const config = slug && Object.hasOwn(catalogues, slug) ? catalogues[slug] : stored;
 
   if (!config) {
     throw createError({ statusCode: 404, statusMessage: `Catalogue inconnu : ${slug}` });
@@ -23,8 +24,10 @@ export default defineEventHandler(async (event) => {
   };
 
   const headers: Record<string, string> = {};
-  const token = tokenMap[slug || ''];
+  const token = stored ? stored.token : tokenMap[slug || ''];
   if (token) headers.Authorization = `Bearer ${token}`;
+
+  if (stored) return { title: config.title, rows: await readDynamicRows(config, token || '') };
 
   const paths = [...new Set(Object.values(config.map).filter(Boolean))];
   const url = new URL(`${config.api}/items/${encodeURIComponent(config.collection)}`);
@@ -32,32 +35,11 @@ export default defineEventHandler(async (event) => {
   url.searchParams.set('limit', '-1');
 
   const response = await fetch(url.toString(), { headers });
-
   const payload = await response.json();
   if (!response.ok) {
-    throw createError({
-      statusCode: response.status,
-      statusMessage: payload?.errors?.[0]?.message || `Erreur Directus : HTTP ${response.status}`,
-    });
+    throw createError({ statusCode: response.status, statusMessage: payload?.errors?.[0]?.message || `Erreur Directus : HTTP ${response.status}` });
   }
 
-  const rows: any[] = Array.isArray(payload.data) ? payload.data : [];
-
-  // Filtre "en ligne" côté serveur
-  let filtered = rows;
-  if (config.onlyOnline && config.onlineField) {
-    filtered = rows.filter((row) => {
-      let value: any = row;
-      for (const part of config.onlineField.split('.')) {
-        if (Array.isArray(value)) value = value[0];
-        value = value?.[part];
-      }
-      const values = Array.isArray(value) ? value : [value];
-      return values.some((item) =>
-        item === true || item === 1 || ['true', 'yes', '1', 'on'].includes(String(item).trim().toLowerCase())
-      );
-    });
-  }
-
-  return { title: config.title, rows: filtered };
+  const rows: unknown[] = Array.isArray(payload.data) ? payload.data : [];
+  return { title: config.title, rows: filterCatalogueRows(rows, config) };
 });
