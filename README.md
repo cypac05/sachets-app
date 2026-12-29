@@ -10,6 +10,14 @@ La page doit contenir exactement `ACCES-MEMBRE-OK` dans son HTML rendu côté se
 
 Après tout changement de page ou de permissions, vérifier à la fois l'accès d'un membre et le refus d'un visiteur anonyme, y compris les routes `/api/catalogue/...` et `/api/assets/...`. Cette vérification ne distingue pas les espaces ni les rôles. La page relais utilisée après connexion est distincte et reste configurée séparément dans le middleware.
 
+### Responsables des catalogues
+
+La page `/p/118` est réservée au groupe des responsables et contient le texte `ACCES-ADMIN-OK` dans son HTML rendu côté serveur. Pour utiliser une autre page, définir `HUMHUB_ADMIN_PAGE_PATH=/p/123` dans l'environnement du serveur, puis redémarrer. Ce repère n'est pas un secret. L'accès exige également une session membre valide et n'est pas limité à un espace.
+
+La réponse de `/api/auth/admin` indique si la session est reconnue comme responsable. Les futures routes d'administration doivent aussi appeler `requireHumhubAdmin` côté serveur : masquer un bouton ne protège pas les données. Les droits administrateur ne sont pas mis en cache par l'application.
+
+La vérification compare les réponses avec et sans cookies, mais **ne peut pas détecter une page accessible à tous les membres**. Vérifier avec un compte membre ordinaire, un responsable et un visiteur anonyme que seul le responsable voit le repère et reçoit `{"admin":true}` ; répéter ces vérifications après chaque modification de permissions HumHub. Une page publique, supprimée, sans repère ou inaccessible est refusée.
+
 ## Setup
 
 Make sure to install dependencies:
