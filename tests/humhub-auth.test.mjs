@@ -6,9 +6,18 @@ import { test } from 'node:test';
 
 test('les API exigent une page HumHub privée avec le repère', async (t) => {
   let mode = 'private';
+  let adminMode = 'private';
   const humhub = createServer((req, res) => {
+    if (req.url === '/p/998') {
+      if (adminMode === 'deleted') return res.writeHead(404).end();
+      if (adminMode === 'unavailable') return res.writeHead(503).end();
+      if (adminMode === 'public' || (adminMode === 'private' && req.headers.cookie === 'PHPSESSID=admin')) {
+        return res.writeHead(200).end('ACCES-ADMIN-OK');
+      }
+      return res.writeHead(200).end('Page sans accès');
+    }
     assert.equal(req.url, '/p/999');
-    const member = req.headers.cookie === 'PHPSESSID=member';
+    const member = ['PHPSESSID=member', 'PHPSESSID=admin'].includes(req.headers.cookie);
     if (mode === 'deleted') return res.writeHead(404).end();
     if (mode === 'unavailable') return res.writeHead(503).end();
     if (mode === 'redirect') return res.writeHead(302, { location: '/login' }).end();
@@ -32,6 +41,7 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
       PORT: String(port),
       HUMHUB_URL: `http://127.0.0.1:${humhub.address().port}`,
       HUMHUB_AUTH_PAGE_PATH: '/p/999',
+      HUMHUB_ADMIN_PAGE_PATH: '/p/998',
     },
     stdio: 'ignore',
   });
@@ -73,4 +83,25 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
     const member = await fetch(`${base}${path}`, { headers: { cookie: 'PHPSESSID=member' } });
     assert.equal(member.status, 404, path);
   }
+
+  const checkAdmin = async (cookie) => {
+    const res = await fetch(`${base}/api/auth/admin`, {
+      headers: cookie ? { cookie } : {},
+    });
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    return (await res.json()).admin;
+  };
+  assert.equal(await checkAdmin(), false);
+  assert.equal(await checkAdmin('PHPSESSID=visitor'), false);
+  assert.equal(await checkAdmin('PHPSESSID=member'), false);
+  assert.equal(await checkAdmin('PHPSESSID=admin'), true);
+
+  for (const state of ['public', 'deleted', 'unavailable', 'missing']) {
+    adminMode = state;
+    assert.equal(await checkAdmin('PHPSESSID=admin'), false, state);
+  }
+  adminMode = 'private';
+  assert.equal(await checkAdmin('PHPSESSID=admin'), true);
+  adminMode = 'revoked';
+  assert.equal(await checkAdmin('PHPSESSID=admin'), false);
 });

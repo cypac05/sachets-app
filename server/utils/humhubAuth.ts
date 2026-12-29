@@ -6,13 +6,10 @@ import { createError, parseCookies, type H3Event } from 'h3';
 // Une page de catalogue charge de nombreuses photos : on évite d'interroger HumHub pour chacune.
 const CACHE_MS = 60_000;
 const cache = new Map<string, { expires: number; result: Promise<boolean> }>();
-const marker = 'ACCES-MEMBRE-OK';
-
-async function askHumhub(cookieHeader: string): Promise<boolean> {
+async function askHumhub(cookieHeader: string, pagePath: string, marker: string): Promise<boolean> {
   const humhubUrl = process.env.HUMHUB_URL || 'https://www.seedroutes.org';
-  const pagePath = process.env.HUMHUB_AUTH_PAGE_PATH || '/p/117';
   if (!/^\/p\/[0-9]+$/.test(pagePath)) {
-    console.error('HUMHUB_AUTH_PAGE_PATH doit avoir le format /p/<numéro>.');
+    console.error('Le chemin de la page HumHub doit avoir le format /p/<numéro>.');
     return false;
   }
 
@@ -40,14 +37,19 @@ async function askHumhub(cookieHeader: string): Promise<boolean> {
   }
 }
 
-export async function isHumhubAuthenticated(event: H3Event): Promise<boolean> {
+function humhubCookies(event: H3Event): string | null {
   const cookies = parseCookies(event);
-  if (!cookies['PHPSESSID'] && !cookies['_identity']) return false;
+  if (!cookies['PHPSESSID'] && !cookies['_identity']) return null;
 
-  const cookieHeader = Object.entries(cookies)
+  return Object.entries(cookies)
     .filter(([name]) => ['PHPSESSID', '_identity'].includes(name))
     .map(([name, value]) => `${name}=${value}`)
     .join('; ');
+}
+
+export async function isHumhubAuthenticated(event: H3Event): Promise<boolean> {
+  const cookieHeader = humhubCookies(event);
+  if (!cookieHeader) return false;
 
   const key = createHash('sha256').update(cookieHeader).digest('hex');
   const now = Date.now();
@@ -57,7 +59,10 @@ export async function isHumhubAuthenticated(event: H3Event): Promise<boolean> {
 
   let entry = cache.get(key);
   if (!entry) {
-    entry = { expires: now + CACHE_MS, result: askHumhub(cookieHeader) };
+    entry = {
+      expires: now + CACHE_MS,
+      result: askHumhub(cookieHeader, process.env.HUMHUB_AUTH_PAGE_PATH || '/p/117', 'ACCES-MEMBRE-OK'),
+    };
     cache.set(key, entry);
   }
 
@@ -65,6 +70,18 @@ export async function isHumhubAuthenticated(event: H3Event): Promise<boolean> {
   // Les refus ne sont pas conservés : une nouvelle connexion est prise en compte immédiatement.
   if (!authenticated) cache.delete(key);
   return authenticated;
+}
+
+export async function isHumhubAdmin(event: H3Event): Promise<boolean> {
+  const cookieHeader = humhubCookies(event);
+  if (!cookieHeader || !(await isHumhubAuthenticated(event))) return false;
+  return askHumhub(cookieHeader, process.env.HUMHUB_ADMIN_PAGE_PATH || '/p/118', 'ACCES-ADMIN-OK');
+}
+
+export async function requireHumhubAdmin(event: H3Event): Promise<void> {
+  if (!(await isHumhubAdmin(event))) {
+    throw createError({ statusCode: 403, statusMessage: 'Acces administrateur requis' });
+  }
 }
 
 export async function requireHumhubAuth(event: H3Event): Promise<void> {
