@@ -1,23 +1,41 @@
 // Vérification de la session HumHub à partir des cookies posés sur .seedroutes.org
 
 import { createHash } from 'node:crypto';
-import type { H3Event } from 'h3';
+import { createError, parseCookies, type H3Event } from 'h3';
 
 // Une page de catalogue charge de nombreuses photos : on évite d'interroger HumHub pour chacune.
 const CACHE_MS = 60_000;
 const cache = new Map<string, { expires: number; result: Promise<boolean> }>();
+const marker = 'ACCES-MEMBRE-OK';
 
 async function askHumhub(cookieHeader: string): Promise<boolean> {
   const humhubUrl = process.env.HUMHUB_URL || 'https://www.seedroutes.org';
+  const pagePath = process.env.HUMHUB_AUTH_PAGE_PATH || '/p/117';
+  if (!/^\/p\/[0-9]+$/.test(pagePath)) {
+    console.error('HUMHUB_AUTH_PAGE_PATH doit avoir le format /p/<numéro>.');
+    return false;
+  }
+
   try {
-    const response = await $fetch.raw(`${humhubUrl}/p/112`, {
-      headers: { Cookie: cookieHeader },
+    const url = new URL(pagePath, humhubUrl);
+    const options = {
       redirect: 'manual',
-      ignoreResponseError: true,
-    });
-    return response.status === 200;
-  } catch {
-    // erreur réseau : non authentifié
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+    } as const;
+    const [visitor, member] = await Promise.all([
+      fetch(url, options),
+      fetch(url, { ...options, headers: { Cookie: cookieHeader } }),
+    ]);
+
+    // La page doit exister pour le membre et ne pas montrer le repère au visiteur.
+    if (member.status !== 200 || ![200, 401, 403, 301, 302, 303, 307, 308].includes(visitor.status)) {
+      return false;
+    }
+    const [visitorBody, memberBody] = await Promise.all([visitor.text(), member.text()]);
+    return memberBody.includes(marker) && !visitorBody.includes(marker);
+  } catch (error) {
+    console.error('Vérification HumHub impossible :', error);
     return false;
   }
 }

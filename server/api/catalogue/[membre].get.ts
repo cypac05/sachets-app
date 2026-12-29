@@ -5,8 +5,8 @@
 import { catalogues } from '../../../config/catalogues';
 
 export default defineEventHandler(async (event) => {
-  await requireHumhubAuth(event);
   setHeader(event, 'cache-control', 'private, no-store');
+  await requireHumhubAuth(event);
 
   const slug = getRouterParam(event, 'membre');
   const config = catalogues[slug || ''];
