@@ -20,7 +20,8 @@
         <button type="button" class="rounded bg-emerald-700 px-3 py-2 text-white" @click="reset">Nouveau catalogue</button>
       </section>
 
-      <form class="mt-4 space-y-4 rounded border p-4" @submit.prevent="save">
+      <form class="mt-4 space-y-4" @submit.prevent="save">
+        <section class="space-y-4 rounded border bg-emerald-50 p-4">
         <h2 class="text-xl font-semibold">{{ editing ? 'Modifier le catalogue' : 'Créer un catalogue' }}</h2>
         <div class="grid gap-3 md:grid-cols-2">
           <label>Titre<input v-model.trim="form.title" class="field" required></label>
@@ -36,7 +37,10 @@
         <button type="button" class="rounded border px-3 py-2" @click="loadJson">Analyser le JSON</button>
         <label class="block">Ou importer un fichier JSON<input class="field" type="file" accept=".json,application/json" @change="loadFile"></label>
         <p v-if="sample.length">{{ sample.length }} lignes chargées. Vérifiez les correspondances proposées.</p>
-        <h3 class="font-semibold">Correspondance des champs</h3>
+        </section>
+
+        <section class="space-y-4 rounded border bg-sky-50 p-4">
+        <h2 class="text-xl font-semibold">Correspondance des champs</h2>
         <p class="text-sm">Choisir les champs détectés ou saisir un chemin Directus, par exemple variété.nom.</p>
         <div class="grid gap-3 md:grid-cols-2">
           <label v-for="definition in definitions" :key="definition.key">{{ definition.label }}
@@ -44,21 +48,35 @@
           </label>
         </div>
         <datalist id="available-paths"><option v-for="path in paths" :key="path" :value="path" /></datalist>
+        </section>
+
+        <section class="space-y-4 rounded border bg-amber-50 p-4">
+        <h2 class="text-xl font-semibold">Options du catalogue</h2>
         <div class="flex flex-wrap gap-4">
           <label><input v-model="form.onlyOnline" type="checkbox"> Uniquement les lots visibles en ligne</label>
           <label><input v-model="form.excludeArchived" type="checkbox"> Exclure les lots archivés</label>
           <label><input v-model="form.categoryColors" type="checkbox"> Couleurs des catégories</label>
-          <label><input v-model="form.producerFilter" type="checkbox"> Filtre producteur</label>
-          <label><input v-model="form.singleProducer" type="checkbox"> Un seul producteur</label>
+          <label><input v-model="form.producerFilter" type="checkbox"> Filtre producteur-rice</label>
+          <label><input v-model="form.singleProducer" type="checkbox"> Un·e seul·e producteur-rice</label>
         </div>
         <div class="grid gap-3 md:grid-cols-2">
           <label v-if="form.onlyOnline">Valeur « visible en ligne »<input v-model="form.onlineValue" class="field"></label>
-          <label v-if="form.singleProducer">Nom exact du producteur<input v-model.trim="form.producerValue" class="field" required></label>
+          <div v-if="form.singleProducer">
+            <label>Producteur-rice
+              <select v-model="form.producerValue" class="field" required>
+                <option value="" disabled>Choisir dans la liste</option>
+                <option v-for="name in producerOptions" :key="name" :value="name">{{ name }}</option>
+              </select>
+            </label>
+            <small role="status">{{ producerStatus }}</small>
+          </div>
           <label>Langue initiale<select v-model="form.defaultLanguage" class="field"><option value="el">Grec</option><option value="en">Anglais</option></select></label>
           <div><p>Langues affichées</p><label><input v-model="form.languages" type="checkbox" value="el"> Grec</label> <label><input v-model="form.languages" type="checkbox" value="en"> Anglais</label></div>
         </div>
-        <div v-if="sample.length" class="overflow-auto">
-          <h3 class="font-semibold">Aperçu de l’échantillon brut</h3>
+        </section>
+
+        <section v-if="sample.length" class="overflow-auto rounded border p-4">
+          <h2 class="text-xl font-semibold">Aperçu de l’échantillon brut</h2>
           <table class="text-sm"><thead><tr><th v-for="definition in mapped" :key="definition.key" class="border p-2">{{ definition.label }}</th></tr></thead>
             <tbody>
               <tr v-for="(row, index) in sample.slice(0, 10)" :key="index">
@@ -73,7 +91,7 @@
             </tbody>
           </table>
           <p class="text-sm">Cet aperçu est brut : les filtres sont appliqués au catalogue enregistré.</p>
-        </div>
+        </section>
         <p v-if="message" role="status" :class="error ? 'text-red-700' : 'text-emerald-700'">{{ message }}</p>
         <button type="submit" :disabled="busy" class="rounded bg-emerald-700 px-4 py-2 text-white">Enregistrer</button>
       </form>
@@ -97,7 +115,7 @@ const definitions: { key: MappingKey; label: string; hints: string[] }[] = [
   { key: 'speciesEnglish', label: 'Espèce anglais', hints: ['species_english'] },
   { key: 'variety', label: 'Nom de variété', hints: ['var_name', 'variety_name'] },
   { key: 'description', label: 'Description', hints: ['var_description', 'description'] },
-  { key: 'grower', label: 'Producteur', hints: ['act_surname', 'producer_name', 'grower_name'] },
+  { key: 'grower', label: 'Producteur-rice', hints: ['act_surname', 'producer_name', 'grower_name'] },
   { key: 'farm', label: 'Ferme / collectif', hints: ['act_farm_name', 'act_city', 'farm'] },
   { key: 'year', label: 'Année de récolte', hints: ['acc_year_of_harvest', 'year_of_harvest', 'harvest_year'] },
   { key: 'photo', label: 'Photo', hints: ['var_image_1', 'image', 'photo'] },
@@ -199,8 +217,43 @@ function pathValue(row: Record<string, unknown>, path: string): unknown {
 }
 function preview(row: Record<string, unknown>, path: string): string {
   const value = pathValue(row, path);
-  return value == null ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  const full = value == null ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (path !== form.map.description || full.length <= 60) return full;
+  return `${full.slice(0, 60).replace(/\s+\S*$/, '')}...`;
 }
+const producers = ref<string[]>([]);
+const producerStatus = ref('');
+// Keep the saved name selectable even when the list cannot be loaded.
+const producerOptions = computed(() => form.producerValue && !producers.value.includes(form.producerValue)
+  ? [form.producerValue, ...producers.value] : producers.value);
+let producerRun = 0;
+let producerTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => [form.singleProducer, form.map.grower, form.api, form.collection, form.token], () => {
+  clearTimeout(producerTimer);
+  const run = ++producerRun;
+  producers.value = [];
+  producerStatus.value = '';
+  if (!form.singleProducer) return;
+  if (!form.map.grower || !form.api || !form.collection) {
+    producerStatus.value = 'Renseignez d’abord la source Directus et le champ Producteur-rice.';
+    return;
+  }
+  producerStatus.value = 'Chargement de la liste…';
+  producerTimer = setTimeout(async () => {
+    try {
+      const names = await $fetch<string[]>('/api/admin/catalogues/producers', { method: 'POST', body: {
+        api: form.api, collection: form.collection, token: form.token, path: form.map.grower,
+        slug: editing.value ? form.slug : undefined,
+      } });
+      if (run !== producerRun) return;
+      producers.value = names;
+      producerStatus.value = names.length ? `${names.length} nom(s) trouvé(s).` : 'Aucun nom trouvé : vérifiez le champ Producteur-rice.';
+    } catch {
+      if (run === producerRun) producerStatus.value = 'Liste indisponible : vérifiez le jeton et le champ Producteur-rice.';
+    }
+  }, 600);
+});
+onBeforeUnmount(() => clearTimeout(producerTimer));
 function photoId(row: Record<string, unknown>): string {
   let value = pathValue(row, form.map.photo);
   if (Array.isArray(value)) value = value[0];
@@ -259,6 +312,6 @@ async function remove(item: CatalogueConfig) {
 </script>
 
 <style scoped>
-.field { display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid #cbd5e1; border-radius: .375rem; }
+.field { display: block; width: 100%; margin-top: .25rem; padding: .5rem; border: 1px solid #cbd5e1; border-radius: .375rem; background: #fff; }
 small { display: block; color: #64748b; }
 </style>

@@ -11,6 +11,16 @@ function pathValue(row: unknown, path: string): unknown {
   return value;
 }
 
+export function producerName(row: unknown, path: string): string {
+  let value = pathValue(row, path);
+  if (Array.isArray(value)) value = value[0];
+  if (value && typeof value === 'object') {
+    const object = value as Record<string, unknown>;
+    value = object.title || object.name || object.id;
+  }
+  return String(value ?? '').trim();
+}
+
 export function filterCatalogueRows(rows: unknown[], config: CatalogueConfig): unknown[] {
   return rows.filter(row => {
     if (config.onlyOnline && config.onlineField) {
@@ -27,15 +37,8 @@ export function filterCatalogueRows(rows: unknown[], config: CatalogueConfig): u
       const values = Array.isArray(value) ? value : [value];
       if (values.some(item => [true, 1, 'true', 'yes', '1', 'on'].includes(typeof item === 'string' ? item.trim().toLowerCase() : item))) return false;
     }
-    if (config.singleProducer && config.map.grower) {
-      let value = pathValue(row, config.map.grower);
-      if (Array.isArray(value)) value = value[0];
-      if (value && typeof value === 'object') {
-        const object = value as Record<string, unknown>;
-        value = object.title || object.name || object.id;
-      }
-      if (String(value ?? '').trim() !== config.producerValue) return false;
-    }
+    if (config.singleProducer && config.map.grower &&
+        producerName(row, config.map.grower) !== config.producerValue) return false;
     return true;
   });
 }

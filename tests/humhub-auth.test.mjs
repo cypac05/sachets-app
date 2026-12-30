@@ -207,6 +207,17 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   assert.equal((await thumbnail('PHPSESSID=admin', '..')).status, 400);
   assert.equal((await thumbnail('PHPSESSID=admin', 'unsafe')).status, 415);
 
+  const producers = (cookie, body) => fetch(`${adminApi}/producers`, {
+    method: 'POST',
+    headers: { cookie, origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: JSON.stringify({ api: 'https://directus.example.org', collection: 'accessions', path: 'grower', token: '', ...body }),
+  });
+  assert.deepEqual(await (await producers('PHPSESSID=admin', { slug: 'test' })).json(), ['Alice', 'Bob']);
+  assert.equal(directusToken, 'Bearer test-secret-token');
+  await producers('PHPSESSID=admin', { slug: 'test', api: 'https://directus.example.org/autre' });
+  assert.equal(directusToken, '');
+  assert.equal((await producers('PHPSESSID=member', {})).status, 403);
+
   let list = await fetch(adminApi, { headers: { cookie: 'PHPSESSID=admin' } });
   const listed = await list.text();
   assert.ok(listed.includes('Catalogue test'));
