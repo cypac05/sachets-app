@@ -29,8 +29,9 @@
           <label>Collection<input v-model.trim="form.collection" class="field" required></label>
           <label class="md:col-span-2">Jeton Directus<input v-model="form.token" class="field" type="password" autocomplete="off"><small>{{ editing ? 'Laisser vide pour conserver le jeton enregistré. Saisir un nouveau jeton pour le remplacer.' : 'Facultatif si Directus est public ; il ne sera pas réaffiché.' }}</small></label>
         </div>
-        <button type="button" :disabled="busy" class="rounded border px-3 py-2" @click="loadSample">Charger un échantillon Directus</button>
+        <button type="button" :disabled="busy" class="rounded border px-3 py-2 disabled:opacity-50" @click="loadSample">{{ loadingSample ? 'Chargement en cours…' : 'Charger un échantillon Directus' }}</button>
         <p class="text-sm">Pour charger un échantillon privé lors d’une modification, ressaisissez le jeton ou importez un JSON.</p>
+        <p v-if="sampleMessage" role="status" aria-live="polite" :class="sampleError ? 'text-red-700' : 'text-emerald-700'">{{ sampleMessage }}</p>
         <label class="block">Ou coller un échantillon JSON<textarea v-model="jsonInput" class="field" rows="3" placeholder='{"data": [...]}'></textarea></label>
         <button type="button" class="rounded border px-3 py-2" @click="loadJson">Analyser le JSON</button>
         <label class="block">Ou importer un fichier JSON<input class="field" type="file" accept=".json,application/json" @change="loadFile"></label>
@@ -59,7 +60,17 @@
         <div v-if="sample.length" class="overflow-auto">
           <h3 class="font-semibold">Aperçu de l’échantillon brut</h3>
           <table class="text-sm"><thead><tr><th v-for="definition in mapped" :key="definition.key" class="border p-2">{{ definition.label }}</th></tr></thead>
-            <tbody><tr v-for="(row, index) in sample.slice(0, 10)" :key="index"><td v-for="definition in mapped" :key="definition.key" class="border p-2">{{ preview(row, form.map[definition.key]) }}</td></tr></tbody>
+            <tbody>
+              <tr v-for="(row, index) in sample.slice(0, 10)" :key="index">
+                <td v-for="definition in mapped" :key="definition.key" class="border p-2">
+                  <template v-if="definition.key === 'photo' && photoId(row)">
+                    <img v-if="thumbnails[photoId(row)]" :src="thumbnails[photoId(row)]" alt="Miniature" class="h-20 w-20 max-w-none object-cover">
+                    <span v-else>{{ thumbnails[photoId(row)] === '' ? 'Image inaccessible' : 'Chargement…' }}</span>
+                  </template>
+                  <template v-else>{{ preview(row, form.map[definition.key]) }}</template>
+                </td>
+              </tr>
+            </tbody>
           </table>
           <p class="text-sm">Cet aperçu est brut : les filtres sont appliqués au catalogue enregistré.</p>
         </div>
@@ -104,6 +115,9 @@ const listError = ref(false);
 const form = reactive<Form>(emptyForm());
 const editing = ref(false);
 const busy = ref(false);
+const loadingSample = ref(false);
+const sampleMessage = ref('');
+const sampleError = ref(false);
 const message = ref('');
 const error = ref(false);
 const sample = ref<Record<string, unknown>[]>([]);
@@ -118,7 +132,7 @@ async function reload() {
 if (admin.value?.admin) await reload();
 function reset() {
   Object.assign(form, emptyForm());
-  editing.value = false; sample.value = []; paths.value = []; jsonInput.value = ''; message.value = '';
+  editing.value = false; sample.value = []; paths.value = []; jsonInput.value = ''; message.value = ''; sampleMessage.value = '';
 }
 function edit(item: CatalogueConfig) {
   reset();
@@ -149,8 +163,8 @@ function setSample(input: unknown) {
   }
 }
 function loadJson() {
-  try { setSample(JSON.parse(jsonInput.value)); message.value = 'Échantillon chargé.'; error.value = false; }
-  catch (e) { message.value = e instanceof Error ? e.message : 'JSON invalide.'; error.value = true; }
+  try { setSample(JSON.parse(jsonInput.value)); sampleMessage.value = 'Échantillon chargé.'; sampleError.value = false; }
+  catch (e) { sampleMessage.value = e instanceof Error ? e.message : 'JSON invalide.'; sampleError.value = true; }
 }
 async function loadFile(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0];
@@ -159,25 +173,66 @@ async function loadFile(event: Event) {
     if (file.size > 2 * 1024 * 1024) throw new Error('Fichier trop volumineux (2 Mo maximum).');
     jsonInput.value = await file.text();
     loadJson();
-  } catch (e) { message.value = e instanceof Error ? e.message : 'Lecture impossible.'; error.value = true; }
+  } catch (e) { sampleMessage.value = e instanceof Error ? e.message : 'Lecture impossible.'; sampleError.value = true; }
 }
 async function loadSample() {
-  busy.value = true; message.value = '';
+  busy.value = true; loadingSample.value = true; sampleMessage.value = 'Chargement de l’échantillon…'; sampleError.value = false;
   try {
     const data = await $fetch('/api/admin/catalogues/sample', { method: 'POST', body: { api: form.api, collection: form.collection, token: form.token } });
-    setSample(data); message.value = 'Échantillon chargé.'; error.value = false;
-  } catch (e) { message.value = e instanceof Error ? e.message : 'Chargement impossible.'; error.value = true; }
-  finally { busy.value = false; }
+    setSample(data); sampleMessage.value = `Échantillon chargé : ${sample.value.length} lignes. Vérifiez les champs ci-dessous.`;
+  } catch (e) {
+    const data = e && typeof e === 'object' && 'data' in e ? e.data : undefined;
+    const detail = data && typeof data === 'object' && 'statusMessage' in data && typeof data.statusMessage === 'string'
+      ? data.statusMessage : e instanceof Error && !('data' in e) ? e.message : '';
+    sampleMessage.value = `Chargement impossible.${detail ? ` ${detail}` : ' Vérifiez la connexion et les droits Directus.'}`;
+    sampleError.value = true;
+  } finally { loadingSample.value = false; busy.value = false; }
 }
-function preview(row: Record<string, unknown>, path: string): string {
+function pathValue(row: Record<string, unknown>, path: string): unknown {
   let value: unknown = row;
   for (const part of path.split('.')) {
     if (Array.isArray(value)) value = value[0];
-    if (!value || typeof value !== 'object') return '—';
+    if (!value || typeof value !== 'object') return undefined;
     value = (value as Record<string, unknown>)[part];
   }
+  return value;
+}
+function preview(row: Record<string, unknown>, path: string): string {
+  const value = pathValue(row, path);
   return value == null ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
+function photoId(row: Record<string, unknown>): string {
+  let value = pathValue(row, form.map.photo);
+  if (Array.isArray(value)) value = value[0];
+  if (value && typeof value === 'object') {
+    const file = value as Record<string, unknown>;
+    value = file.id || file.uuid || file.filename_disk;
+  }
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+}
+// Object URL of each photo; an empty string marks a failed download.
+const thumbnails = ref<Record<string, string>>({});
+let thumbnailRun = 0;
+function clearThumbnails() {
+  thumbnailRun++;
+  Object.values(thumbnails.value).forEach(url => url && URL.revokeObjectURL(url));
+  thumbnails.value = {};
+}
+watch([sample, () => form.map.photo], async () => {
+  clearThumbnails();
+  if (!form.map.photo) return;
+  const run = thumbnailRun;
+  const { api, token } = form;
+  for (const id of new Set(sample.value.slice(0, 10).map(photoId).filter(Boolean))) {
+    let url = '';
+    try {
+      url = URL.createObjectURL(await $fetch<Blob>('/api/admin/catalogues/thumbnail', { method: 'POST', body: { api, token, id }, responseType: 'blob' }));
+    } catch { /* shown as inaccessible */ }
+    if (run !== thumbnailRun) { if (url) URL.revokeObjectURL(url); return; }
+    thumbnails.value[id] = url;
+  }
+});
+onBeforeUnmount(clearThumbnails);
 async function save() {
   busy.value = true; message.value = '';
   try {
