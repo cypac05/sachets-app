@@ -4,7 +4,8 @@ export default defineEventHandler(async (event) => {
   if (!body || typeof body !== 'object' || typeof body.api !== 'string' || typeof body.collection !== 'string' ||
       typeof body.path !== 'string' || typeof body.token !== 'string' || body.token.length > 4096 ||
       /[\u0000-\u001f\u007f]/.test(body.token) || !/^[a-zA-Z0-9_-]{1,200}$/.test(body.collection) ||
-      body.path.length > 200 || !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(body.path)) {
+      [body.path, body.firstNamePath || body.path].some(path => typeof path !== 'string' || path.length > 200 ||
+        !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(path))) {
     throw createError({ statusCode: 400, statusMessage: 'Source invalide.' });
   }
   const base = directusBase(body.api);
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
     if (stored && stored.api === base) token = stored.token;
   }
   const url = new URL(`${base}/items/${encodeURIComponent(body.collection)}`);
-  url.searchParams.set('fields', body.path);
+  url.searchParams.set('fields', [body.path, body.firstNamePath].filter(Boolean).join(','));
   url.searchParams.set('limit', '-1');
   const response = await requestDirectus(url, token);
   let payload: unknown;
@@ -25,6 +26,6 @@ export default defineEventHandler(async (event) => {
   if (!payload || typeof payload !== 'object' || !('data' in payload) || !Array.isArray(payload.data)) {
     throw createError({ statusCode: 502, statusMessage: 'Réponse Directus invalide.' });
   }
-  const names = new Set(payload.data.map(row => producerName(row, body.path)).filter(Boolean));
+  const names = new Set(payload.data.map(row => producerName(row, body.path, body.firstNamePath)).filter(Boolean));
   return [...names].sort((a, b) => a.localeCompare(b, 'fr'));
 });

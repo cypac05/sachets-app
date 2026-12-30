@@ -146,6 +146,18 @@ function scalar(value: any): string {
   return value == null ? '' : String(value);
 }
 
+function growerName(row: any): string {
+  const parts = [config?.map.growerFirstName, config?.map.grower].map(path => text(getPath(row, path)));
+  return parts.filter(part => part !== '—').join(' ') || '—';
+}
+
+// With a first name, homonyms must not share the same filter key.
+function growerKey(row: any): string {
+  if (!config?.map.growerFirstName) return scalar(getPath(row, config?.map.grower));
+  const name = growerName(row);
+  return name === '—' ? '' : name;
+}
+
 function displayValue(row: any, key: string): string {
   const m = config!.map;
   if (key === 'id') return text(getPath(row, m.id));
@@ -155,7 +167,7 @@ function displayValue(row: any, key: string): string {
   if (key === 'sp') return text(getPath(row, lang.value === 'en' ? m.speciesEnglish : m.speciesGreek) || getPath(row, lang.value === 'en' ? m.speciesGreek : m.speciesEnglish));
   if (key === 'var') return text(getPath(row, m.variety));
   if (key === 'desc') return text(getPath(row, m.description));
-  if (key === 'grower') return text(getPath(row, m.grower));
+  if (key === 'grower') return growerName(row);
   if (key === 'farm') return text(getPath(row, m.farm));
   if (key === 'year') return text(getPath(row, m.year));
   return '';
@@ -170,8 +182,8 @@ function rowColor(row: any): string {
 const producerOptions = computed(() => {
   const unique = new Map<string, string>();
   for (const row of allRows.value) {
-    const key = scalar(getPath(row, config?.map.grower));
-    const name = text(getPath(row, config?.map.grower));
+    const key = growerKey(row);
+    const name = growerName(row);
     if (key && name !== '—' && !unique.has(key)) unique.set(key, name);
   }
   return [...unique.entries()]
@@ -182,7 +194,7 @@ const producerOptions = computed(() => {
 const visibleRows = computed(() => {
   let rows = allRows.value;
   if (producerChoice.value !== '*') {
-    rows = rows.filter(row => scalar(getPath(row, config?.map.grower)) === producerChoice.value);
+    rows = rows.filter(row => growerKey(row) === producerChoice.value);
   }
   return [...rows].sort((a, b) =>
     displayValue(a, sort.value.key).localeCompare(displayValue(b, sort.value.key), lang.value, { numeric: true }) * sort.value.direction

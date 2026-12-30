@@ -11,7 +11,10 @@ function pathValue(row: unknown, path: string): unknown {
   return value;
 }
 
-export function producerName(row: unknown, path: string): string {
+export function producerName(row: unknown, path: string, firstNamePath?: string): string {
+  if (firstNamePath) {
+    return [producerName(row, firstNamePath), producerName(row, path)].filter(Boolean).join(' ');
+  }
   let value = pathValue(row, path);
   if (Array.isArray(value)) value = value[0];
   if (value && typeof value === 'object') {
@@ -38,7 +41,7 @@ export function filterCatalogueRows(rows: unknown[], config: CatalogueConfig): u
       if (values.some(item => [true, 1, 'true', 'yes', '1', 'on'].includes(typeof item === 'string' ? item.trim().toLowerCase() : item))) return false;
     }
     if (config.singleProducer && config.map.grower &&
-        producerName(row, config.map.grower) !== config.producerValue) return false;
+        producerName(row, config.map.grower, config.map.growerFirstName) !== config.producerValue) return false;
     return true;
   });
 }
