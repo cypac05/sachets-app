@@ -54,10 +54,10 @@ export function parseCatalogue(input: unknown): { config: CatalogueConfig; token
   if (data.onlyOnline && !map.online) throw createError({ statusCode: 400, statusMessage: 'Champ visible en ligne requis.' });
   if (data.excludeArchived && !map.archived) throw createError({ statusCode: 400, statusMessage: 'Champ archivé requis.' });
   if ((data.singleProducer || data.producerFilter) && !map.grower) {
-    throw createError({ statusCode: 400, statusMessage: 'Champ producteur requis.' });
+    throw createError({ statusCode: 400, statusMessage: 'Champ producteur-rice requis.' });
   }
-  const producerValue = text(data.producerValue ?? '', 'Producteur');
-  if (data.singleProducer && !producerValue) throw createError({ statusCode: 400, statusMessage: 'Producteur requis.' });
+  const producerValue = text(data.producerValue ?? '', 'Producteur-rice');
+  if (data.singleProducer && !producerValue) throw createError({ statusCode: 400, statusMessage: 'Producteur-rice requis·e.' });
   if (!Array.isArray(data.languages) || !data.languages.length ||
       data.languages.some((lang) => lang !== 'en' && lang !== 'el') ||
       !data.languages.includes(data.defaultLanguage)) {
