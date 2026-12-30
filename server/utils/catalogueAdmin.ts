@@ -3,7 +3,7 @@ import type { CatalogueConfig } from '../../config/catalogues';
 
 const mapKeys = [
   'id', 'doi', 'categoryGreek', 'categoryEnglish', 'familyGreek', 'familyEnglish',
-  'speciesGreek', 'speciesEnglish', 'variety', 'description', 'grower', 'farm',
+  'speciesGreek', 'speciesEnglish', 'variety', 'description', 'grower', 'growerFirstName', 'farm',
   'year', 'photo', 'archived', 'online', 'categoryColor',
 ] as const;
 

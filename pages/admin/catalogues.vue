@@ -102,7 +102,7 @@
 <script setup lang="ts">
 import type { CatalogueConfig } from '../../config/catalogues';
 
-type MappingKey = 'id' | 'doi' | 'categoryGreek' | 'categoryEnglish' | 'familyGreek' | 'familyEnglish' | 'speciesGreek' | 'speciesEnglish' | 'variety' | 'description' | 'grower' | 'farm' | 'year' | 'photo' | 'archived' | 'online' | 'categoryColor';
+type MappingKey = 'id' | 'doi' | 'categoryGreek' | 'categoryEnglish' | 'familyGreek' | 'familyEnglish' | 'speciesGreek' | 'speciesEnglish' | 'variety' | 'description' | 'grower' | 'growerFirstName' | 'farm' | 'year' | 'photo' | 'archived' | 'online' | 'categoryColor';
 type Form = Omit<CatalogueConfig, 'map' | 'onlineField'> & { map: Record<MappingKey, string>; token: string; excludeArchived: boolean; producerFilter: boolean; singleProducer: boolean; producerValue: string };
 const definitions: { key: MappingKey; label: string; hints: string[] }[] = [
   { key: 'id', label: 'Identifiant accession', hints: ['id_accession', 'accession_id', 'id'] },
@@ -115,7 +115,8 @@ const definitions: { key: MappingKey; label: string; hints: string[] }[] = [
   { key: 'speciesEnglish', label: 'Espèce anglais', hints: ['species_english'] },
   { key: 'variety', label: 'Nom de variété', hints: ['var_name', 'variety_name'] },
   { key: 'description', label: 'Description', hints: ['var_description', 'description'] },
-  { key: 'grower', label: 'Producteur-rice', hints: ['act_surname', 'producer_name', 'grower_name'] },
+  { key: 'grower', label: 'Producteur-rice (nom)', hints: ['act_surname', 'nom_producteur', 'producer_name', 'grower_name'] },
+  { key: 'growerFirstName', label: 'Prénom producteur-rice', hints: ['act_first_name', 'act_firstname', 'prenom_producteur', 'producer_first_name'] },
   { key: 'farm', label: 'Ferme / collectif', hints: ['act_farm_name', 'act_city', 'farm'] },
   { key: 'year', label: 'Année de récolte', hints: ['acc_year_of_harvest', 'year_of_harvest', 'harvest_year'] },
   { key: 'photo', label: 'Photo', hints: ['var_image_1', 'image', 'photo'] },
@@ -228,7 +229,7 @@ const producerOptions = computed(() => form.producerValue && !producers.value.in
   ? [form.producerValue, ...producers.value] : producers.value);
 let producerRun = 0;
 let producerTimer: ReturnType<typeof setTimeout> | undefined;
-watch(() => [form.singleProducer, form.map.grower, form.api, form.collection, form.token], () => {
+watch(() => [form.singleProducer, form.map.grower, form.map.growerFirstName, form.api, form.collection, form.token], () => {
   clearTimeout(producerTimer);
   const run = ++producerRun;
   producers.value = [];
@@ -243,10 +244,12 @@ watch(() => [form.singleProducer, form.map.grower, form.api, form.collection, fo
     try {
       const names = await $fetch<string[]>('/api/admin/catalogues/producers', { method: 'POST', body: {
         api: form.api, collection: form.collection, token: form.token, path: form.map.grower,
-        slug: editing.value ? form.slug : undefined,
+        firstNamePath: form.map.growerFirstName, slug: editing.value ? form.slug : undefined,
       } });
       if (run !== producerRun) return;
       producers.value = names;
+      // A name saved before the first name was mapped must be chosen again.
+      if (names.length && !names.includes(form.producerValue)) form.producerValue = '';
       producerStatus.value = names.length ? `${names.length} nom(s) trouvé(s).` : 'Aucun nom trouvé : vérifiez le champ Producteur-rice.';
     } catch {
       if (run === producerRun) producerStatus.value = 'Liste indisponible : vérifiez le jeton et le champ Producteur-rice.';

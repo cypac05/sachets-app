@@ -45,9 +45,9 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
     } else {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
         data: [
-          { id: 1, variety: 'Carotte', published: 'yes', photo: 'image', archived: false, grower: 'Alice' },
+          { id: 1, variety: 'Carotte', published: 'yes', photo: 'image', archived: false, grower: 'Alice', first: 'Marie' },
           { id: 2, variety: 'Chou', published: 'no', photo: 'private', archived: false, grower: 'Bob' },
-          { id: 3, variety: 'Radis', published: 'yes', photo: 'unsafe', archived: true, grower: 'Alice' },
+          { id: 3, variety: 'Radis', published: 'yes', photo: 'unsafe', archived: true, grower: 'Alice', first: 'Jean' },
           { id: 4, variety: 'Persil', published: 'yes', photo: 'other', archived: false, grower: 'Bob' },
         ],
       }));
@@ -257,6 +257,18 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   })).status, 200);
   await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
   assert.equal(directusToken, 'Bearer nouveau-jeton');
+
+  const homonyms = await producers('PHPSESSID=admin', { slug: 'test', firstNamePath: 'first' });
+  assert.deepEqual(await homonyms.json(), ['Bob', 'Jean Alice', 'Marie Alice']);
+  assert.equal((await fetch(`${adminApi}/test`, {
+    method: 'PUT', headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...changed, map: { ...changed.map, grower: 'grower', growerFirstName: 'first' },
+      singleProducer: true, producerValue: 'Marie Alice',
+    }),
+  })).status, 200);
+  const oneHomonym = await fetch(`${base}/api/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.deepEqual((await oneHomonym.json()).rows.map(row => row.variety), ['Carotte']);
   app.kill();
   await once(app, 'exit');
   app = start();
