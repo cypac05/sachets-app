@@ -7,17 +7,25 @@
     <template v-else>
       <p class="mb-4">Les catalogues GDM, Volos et Rodopis restent gérés séparément.</p>
       <section class="rounded border p-4">
-        <h2 class="text-xl font-semibold">Catalogues créés dans l’application</h2>
+        <h2 class="text-xl font-semibold">Choisir un catalogue</h2>
         <p v-if="listError" class="text-red-700">Impossible de charger les catalogues.</p>
-        <p v-else-if="!catalogues?.length">Aucun catalogue pour le moment.</p>
-        <ul v-else>
-          <li v-for="item in catalogues" :key="item.slug" class="my-3 flex flex-wrap items-center gap-3">
-            <NuxtLink :to="`/catalogue/${item.slug}`" class="text-emerald-700">{{ item.title }}</NuxtLink>
-            <button type="button" class="rounded border px-3 py-1" @click="edit(item)">Modifier</button>
-            <button type="button" class="rounded border px-3 py-1 text-red-700" @click="remove(item)">Supprimer</button>
-          </li>
-        </ul>
-        <button type="button" class="rounded bg-emerald-700 px-3 py-2 text-white" @click="reset">Nouveau catalogue</button>
+        <template v-else>
+          <label class="block my-3">Catalogue
+            <select v-model="selectedSlug" class="field">
+              <option value="">Choisir un catalogue</option>
+              <option v-for="item in allCatalogues" :key="item.slug" :value="item.slug">{{ item.title }}</option>
+            </select>
+          </label>
+          <div v-if="selectedCatalogue" class="my-3 flex flex-wrap items-center gap-3">
+            <NuxtLink :to="`/catalogue/${selectedCatalogue.slug}`" class="rounded border px-3 py-1 text-emerald-700">Consulter</NuxtLink>
+            <template v-if="selectedEditable">
+              <button type="button" :disabled="busy" class="rounded border px-3 py-1" @click="edit(selectedEditable)">Modifier</button>
+              <button type="button" :disabled="busy" class="rounded border px-3 py-1 text-red-700" @click="remove(selectedEditable)">Supprimer</button>
+            </template>
+            <span v-else class="text-sm">Ce catalogue est géré séparément.</span>
+          </div>
+        </template>
+        <button type="button" class="mt-3 rounded bg-emerald-700 px-3 py-2 text-white" @click="reset">Nouveau catalogue</button>
       </section>
 
       <form class="mt-4 space-y-4" @submit.prevent="save">
@@ -100,7 +108,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CatalogueConfig } from '../../config/catalogues';
+import { catalogues as fixedCatalogues, type CatalogueConfig } from '../../config/catalogues';
 
 type MappingKey = 'id' | 'doi' | 'categoryGreek' | 'categoryEnglish' | 'familyGreek' | 'familyEnglish' | 'speciesGreek' | 'speciesEnglish' | 'variety' | 'description' | 'grower' | 'growerFirstName' | 'farm' | 'year' | 'photo' | 'archived' | 'online' | 'categoryColor';
 type Form = Omit<CatalogueConfig, 'map' | 'onlineField'> & { map: Record<MappingKey, string>; token: string; excludeArchived: boolean; producerFilter: boolean; singleProducer: boolean; producerValue: string };
@@ -130,6 +138,11 @@ function emptyForm(): Form {
 const { data: admin, error: adminError } = await useFetch<{ admin: boolean }>('/api/auth/admin');
 const requestFetch = useRequestFetch();
 const catalogues = ref<CatalogueConfig[]>([]);
+const selectedSlug = ref('');
+const allCatalogues = computed(() => [...Object.values(fixedCatalogues), ...catalogues.value]
+  .sort((a, b) => a.title.localeCompare(b.title)));
+const selectedCatalogue = computed(() => allCatalogues.value.find(item => item.slug === selectedSlug.value));
+const selectedEditable = computed(() => catalogues.value.find(item => item.slug === selectedSlug.value));
 const listError = ref(false);
 const form = reactive<Form>(emptyForm());
 const editing = ref(false);
@@ -307,6 +320,7 @@ async function remove(item: CatalogueConfig) {
   try {
     await $fetch(`/api/admin/catalogues/${encodeURIComponent(item.slug)}`, { method: 'DELETE' });
     if (editing.value && form.slug === item.slug) reset();
+    if (selectedSlug.value === item.slug) selectedSlug.value = '';
     message.value = 'Catalogue supprimé.'; error.value = false;
     await reload();
   } catch (e) { message.value = e instanceof Error ? e.message : 'Suppression impossible.'; error.value = true; }

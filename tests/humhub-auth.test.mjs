@@ -121,7 +121,11 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   }
   const homepage = await fetch(`${base}/`, { headers: { cookie: 'PHPSESSID=member' }, redirect: 'manual' });
   assert.equal(homepage.status, 200);
-  assert.match(await homepage.text(), /Les outils de Seed Routes/);
+  const homepageHtml = await homepage.text();
+  assert.match(homepageHtml, /Les outils de Seed Routes/);
+  assert.match(homepageHtml, /href="\/sachets"/);
+  assert.doesNotMatch(homepageHtml, /href="\/catalogue\//);
+  assert.doesNotMatch(homepageHtml, /href="\/admin\/catalogues"/);
 
   for (const path of ['/api/catalogue/inconnu', '/api/assets/inconnu/image']) {
     const visitor = await fetch(`${base}${path}`, { headers: { cookie: 'PHPSESSID=visitor' } });
@@ -231,7 +235,18 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   const adminHtml = await adminPage.text();
   assert.equal(adminPage.status, 200);
   assert.ok(adminHtml.includes('Catalogue test'));
+  assert.match(adminHtml, /Choisir un catalogue/);
+  assert.match(adminHtml, /value="gdm"/);
+  assert.match(adminHtml, /value="volos"/);
+  assert.match(adminHtml, /value="rodopis"/);
+  assert.match(adminHtml, /value="test"/);
   assert.ok(!adminHtml.includes('test-secret-token'));
+  const adminHome = await fetch(`${base}/`, { headers: { cookie: 'PHPSESSID=admin' } });
+  const adminHomeHtml = await adminHome.text();
+  assert.match(adminHomeHtml, /href="\/admin\/catalogues"/);
+  assert.doesNotMatch(adminHomeHtml, /href="\/catalogue\//);
+  const memberCataloguePage = await fetch(`${base}/catalogue/test`, { headers: { cookie: 'PHPSESSID=member' } });
+  assert.equal(memberCataloguePage.status, 200);
   const changed = { ...config, title: 'Catalogue modifié' };
   delete changed.token;
   assert.equal((await fetch(`${adminApi}/test`, {
