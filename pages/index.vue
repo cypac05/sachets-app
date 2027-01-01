@@ -52,7 +52,16 @@
             <h2 class="text-lg font-bold text-gray-800 group-hover:text-green-700">Gestion des catalogues</h2>
             <p class="text-sm text-gray-500 mt-2">Consulter, créer et gérer les catalogues.</p>
           </NuxtLink>
-          <p v-if="adminError" class="text-red-700">Impossible de vérifier l’accès à la gestion des catalogues.</p>
+          <NuxtLink
+            v-if="admin?.admin"
+            to="/admin/sachets"
+            class="group p-6 bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-200 border border-gray-100 hover:-translate-y-1"
+          >
+            <div class="text-4xl mb-4">📐</div>
+            <h2 class="text-lg font-bold text-gray-800 group-hover:text-green-700">Modèles de sachets</h2>
+            <p class="text-sm text-gray-500 mt-2">Créer et enregistrer des mises en page.</p>
+          </NuxtLink>
+          <p v-if="adminError" class="text-red-700">Impossible de vérifier vos droits de responsable.</p>
         </div>
       </div>
     </section>

@@ -10,7 +10,7 @@ export interface StoredCatalogue extends CatalogueConfig {
 
 let database: DatabaseSync | undefined;
 
-function getDatabase(): DatabaseSync {
+export function getDatabase(): DatabaseSync {
   if (database) return database;
   const directory = process.env.CATALOGUE_DATA_DIR || join(homedir(), '.sachets-app');
   if (!isAbsolute(directory)) throw new Error('CATALOGUE_DATA_DIR doit être un chemin absolu.');

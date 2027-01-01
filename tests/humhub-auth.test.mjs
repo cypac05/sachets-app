@@ -294,6 +294,27 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   assert.equal((await fetch(`${adminApi}/test`, {
     method: 'DELETE', headers: { cookie: 'PHPSESSID=admin', origin: 'https://roots.seedroutes.org' },
   })).status, 200);
+  const modelApi = `${base}/api/admin/sachet-models`;
+  const send = (method, url, cookie, body) => fetch(url, {
+    method,
+    headers: { cookie, origin: 'https://roots.seedroutes.org', 'content-type': 'application/json' },
+    body: body && JSON.stringify(body),
+  });
+  const model = {
+    name: 'Sachet', width: 83, height: 145, margins: { top: 3, right: 5, bottom: 5, left: 5 },
+    blocks: [{ type: 'text', visible: true, bottom: false, text: '{variete}', size: 16, align: 'center', bold: true, italic: false, uppercase: true, source: 'fixed', src: '' }],
+  };
+  assert.equal((await send('POST', modelApi, 'PHPSESSID=member', model)).status, 403);
+  assert.equal((await send('POST', modelApi, 'PHPSESSID=admin', { ...model, blocks: [{ ...model.blocks[0], src: 'https://evil.example/x.png' }] })).status, 400);
+  const createdModel = await send('POST', modelApi, 'PHPSESSID=admin', model);
+  assert.equal(createdModel.status, 201);
+  const { id } = await createdModel.json();
+  assert.equal((await send('PUT', `${modelApi}/${id}`, 'PHPSESSID=admin', { ...model, width: 90 })).status, 200);
+  assert.deepEqual((await (await send('GET', modelApi, 'PHPSESSID=admin')).json()).map(item => item.width), [90]);
+  assert.match(await (await send('GET', `${base}/admin/sachets`, 'PHPSESSID=admin')).text(), /Coco rose de Vallouise/);
+  assert.equal((await send('DELETE', `${modelApi}/${id}`, 'PHPSESSID=admin')).status, 200);
+  assert.deepEqual(await (await send('GET', modelApi, 'PHPSESSID=admin')).json(), []);
+
   adminMode = 'revoked';
   assert.equal(await checkAdmin('PHPSESSID=admin'), false);
 });
