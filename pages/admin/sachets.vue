@@ -5,6 +5,8 @@
     <p v-if="adminError" class="text-red-700">Impossible de vérifier vos droits.</p>
     <p v-else-if="!admin?.admin" class="text-red-700">Accès réservé aux responsables.</p>
     <template v-else>
+      <SachetSource class="mb-4" @lot="lot = $event" />
+
       <section class="rounded border p-4">
         <p v-if="listError" class="text-red-700">Impossible de charger les modèles.</p>
         <label v-else class="block">Modèle enregistré
@@ -80,10 +82,10 @@
         </form>
 
         <section class="rounded border bg-slate-100 p-4 lg:sticky lg:top-4 lg:max-h-screen lg:overflow-auto">
-          <h2 class="mb-2 text-xl font-semibold">Aperçu (données d’exemple)</h2>
+          <h2 class="mb-2 text-xl font-semibold">Aperçu ({{ lot ? 'lot Directus' : 'données d’exemple' }})</h2>
           <p v-if="overflow" role="alert" class="mb-2 text-red-700">Le contenu dépasse du sachet : réduisez des tailles de texte ou des éléments.</p>
           <div class="overflow-auto">
-            <SachetPreview :model="form" :data="sachetExample" class="mx-auto border" @overflow="overflow = $event" />
+            <SachetPreview :model="form" :data="lot?.data || sachetExample" :logo="lot?.logo" class="mx-auto border" @overflow="overflow = $event" />
           </div>
           <button type="button" class="mt-3 rounded border bg-white px-3 py-2" @click="printTest">Imprimer un essai</button>
           <p class="text-sm">Dans la fenêtre d’impression : échelle 100 %, sans marges, sans en-têtes.</p>
@@ -92,7 +94,7 @@
 
       <ClientOnly>
         <Teleport to="body">
-          <div class="sachet-print"><SachetPreview :model="form" :data="sachetExample" /></div>
+          <div class="sachet-print"><SachetPreview :model="form" :data="lot?.data || sachetExample" :logo="lot?.logo" /></div>
         </Teleport>
       </ClientOnly>
     </template>
@@ -118,6 +120,7 @@ const busy = ref(false);
 const message = ref('');
 const error = ref(false);
 const overflow = ref(false);
+const lot = ref<{ data: Record<string, string>; logo: string }>();
 
 useHead({ style: [{ innerHTML: computed(() => `@page { size: ${Number(form.value.width)}mm ${Number(form.value.height)}mm; margin: 0; }`) }] });
 

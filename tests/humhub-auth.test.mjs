@@ -315,6 +315,26 @@ test('les API exigent une page HumHub privée avec le repère', async (t) => {
   assert.equal((await send('DELETE', `${modelApi}/${id}`, 'PHPSESSID=admin')).status, 200);
   assert.deepEqual(await (await send('GET', modelApi, 'PHPSESSID=admin')).json(), []);
 
+  const sourceApi = `${base}/api/admin/sachet-sources`;
+  const source = { name: 'Impression', api: 'https://directus.example.org', collection: 'lots', token: 'print-token', map: { variete: 'variety' } };
+  assert.equal((await send('POST', sourceApi, 'PHPSESSID=member', source)).status, 403);
+  assert.equal((await send('GET', sourceApi, 'PHPSESSID=member')).status, 403);
+  const createdSource = await send('POST', sourceApi, 'PHPSESSID=admin', source);
+  assert.equal(createdSource.status, 201);
+  const sourceId = (await createdSource.json()).id;
+  assert.ok(!(await (await send('GET', sourceApi, 'PHPSESSID=admin')).text()).includes('print-token'));
+  const reuse = { ...source, id: sourceId, token: '' };
+  assert.equal((await (await send('POST', `${sourceApi}/scan`, 'PHPSESSID=admin', reuse)).json()).length, 4);
+  assert.equal(directusToken, 'Bearer print-token');
+  await send('POST', `${sourceApi}/scan`, 'PHPSESSID=admin', { ...reuse, api: 'https://directus.example.org/autre' });
+  assert.equal(directusToken, '');
+  assert.equal(await (await send('POST', `${sourceApi}/image`, 'PHPSESSID=admin', { ...reuse, file: 'image' })).text(), 'image');
+  assert.equal(directusToken, 'Bearer print-token');
+  assert.equal((await send('PUT', `${sourceApi}/${sourceId}`, 'PHPSESSID=admin', reuse)).status, 200);
+  await send('POST', `${sourceApi}/scan`, 'PHPSESSID=admin', reuse);
+  assert.equal(directusToken, 'Bearer print-token');
+  assert.equal((await send('DELETE', `${sourceApi}/${sourceId}`, 'PHPSESSID=admin')).status, 200);
+
   adminMode = 'revoked';
   assert.equal(await checkAdmin('PHPSESSID=admin'), false);
 });

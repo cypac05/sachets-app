@@ -1,7 +1,7 @@
 <template>
   <div ref="sheet" class="sachet" :style="sheetStyle">
     <template v-for="(item, index) in items" :key="index">
-      <img v-if="item.block.type === 'image'" :src="item.block.src" alt="Logo" class="sachet-image"
+      <img v-if="item.block.type === 'image'" :src="item.src" alt="Logo" class="sachet-image"
         :style="{ height: `${item.block.size}mm`, marginTop: item.push ? 'auto' : undefined }" @load="measure">
       <div v-else class="sachet-text" :style="textStyle(item.block, item.push)">{{ item.content }}</div>
     </template>
@@ -11,7 +11,8 @@
 <script setup lang="ts">
 import type { SachetBlock, SachetModel } from '../config/sachetModels';
 
-const props = defineProps<{ model: SachetModel; data: Record<string, string> }>();
+// `logo` remplace l'image d'exemple des logos de producteur-rice.
+const props = defineProps<{ model: SachetModel; data: Record<string, string>; logo?: string }>();
 const emit = defineEmits<{ overflow: [boolean] }>();
 const sheet = ref<HTMLElement>();
 
@@ -29,8 +30,12 @@ function fill(text: string): string {
 const items = computed(() => {
   let pushed = false;
   return props.model.blocks
-    .map(block => ({ block, content: block.type === 'text' ? fill(block.text) : '' }))
-    .filter(({ block, content }) => block.visible && (block.type === 'image' ? block.src : content))
+    .map(block => ({
+      block,
+      content: block.type === 'text' ? fill(block.text) : '',
+      src: block.source === 'producer' && props.logo ? props.logo : block.src,
+    }))
+    .filter(({ block, content, src }) => block.visible && (block.type === 'image' ? src : content))
     .map(item => {
       const push = item.block.bottom && !pushed;
       pushed ||= item.block.bottom;
@@ -61,7 +66,7 @@ function measure() {
   });
 }
 onMounted(measure);
-watch(() => props.model, measure, { deep: true });
+watch(() => [props.model, props.data, props.logo], measure, { deep: true });
 </script>
 
 <style>
